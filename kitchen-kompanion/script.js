@@ -114,7 +114,7 @@ function renderInventory() {
     quantityCell.append(createQuantityStepper(
       inventoryItem.qty,
       inventoryItem.unit,
-      inventoryItem.step,
+      UNIT_STEPS[inventoryItem.unit] ?? 1,
       0,
       (quantity) => {
         inventoryItem.qty = quantity;
@@ -149,13 +149,11 @@ function showInventoryEditModal(inventoryItem) {
     const formData = new FormData(panel);
     const name = formData.get("name").trim();
     const quantity = Number(formData.get("quantity"));
-    const step = Number(formData.get("step"));
     const expires = normalizeDateInput(formData.get("expires"));
     const error = panel.querySelector(".inventory-edit-error");
 
-    if (!name || !Number.isFinite(quantity) || quantity < 0 ||
-      !Number.isFinite(step) || step <= 0 || !expires) {
-      error.textContent = "Enter a name, valid non-negative quantity, positive step, and date in MM/DD/YYYY format.";
+    if (!name || !Number.isFinite(quantity) || quantity < 0 || !expires) {
+      error.textContent = "Enter a name, valid non-negative quantity, and date in MM/DD/YYYY format.";
       return;
     }
 
@@ -163,7 +161,6 @@ function showInventoryEditModal(inventoryItem) {
     inventoryItem.location = formData.get("location");
     inventoryItem.qty = quantity;
     inventoryItem.unit = formData.get("unit");
-    inventoryItem.step = step;
     inventoryItem.category = formData.get("category");
     inventoryItem.expires = expires;
     modal.remove();
@@ -176,33 +173,59 @@ function showInventoryEditModal(inventoryItem) {
   title.id = "inventoryEditModalTitle";
   title.textContent = `Edit ${inventoryItem.name}`;
 
+  const nameField = ["name", "Item name", "text", inventoryItem.name];
+  const [name, nameLabel, nameType, nameValue] = nameField;
+  const nameLabelElement = document.createElement("label");
+  nameLabelElement.textContent = nameLabel;
+  const nameInput = document.createElement("input");
+  nameInput.name = name;
+  nameInput.type = nameType;
+  nameInput.value = nameValue;
+  nameInput.required = true;
+  nameLabelElement.append(nameInput);
+  panel.append(nameLabelElement);
+
+  const unitLabelElement = document.createElement("label");
+  unitLabelElement.textContent = "Unit";
+  const unitSelect = document.createElement("select");
+  unitSelect.name = "unit";
+  unitSelect.required = true;
+  ["count", "slices", "oz", "lb", "gal", "cup", "can", "box", "bottle", "bag", "clove", "tbsp", "tsp"]
+    .forEach((unit) => {
+      const option = document.createElement("option");
+      option.value = unit;
+      option.textContent = unitLabel(unit);
+      option.selected = unit === inventoryItem.unit;
+      unitSelect.append(option);
+    });
+  unitLabelElement.append(unitSelect);
+  panel.append(unitLabelElement);
+
   const fields = [
-    ["name", "Item name", "text", inventoryItem.name],
-    ["quantity", "Quantity", "number", inventoryItem.qty],
-    ["step", "Quantity step", "number", inventoryItem.step]
+    ["quantity", "Quantity", "number", inventoryItem.qty]
   ];
-  fields.forEach(([name, labelText, type, value]) => {
+  fields.forEach(([fieldName, labelText, type, value]) => {
     const label = document.createElement("label");
     label.textContent = labelText;
-    const input = document.createElement("input");
-    input.name = name;
-    input.type = type;
-    input.value = value;
-    input.required = true;
-    if (name === "quantity") {
-      input.min = "0";
-      input.step = "0.01";
-    } else if (name === "step") {
+    if (fieldName === "quantity") {
+      label.append(createModalQuantityControl("quantity", value, 0, UNIT_STEPS[unitSelect.value] ?? 1, () =>
+        UNIT_STEPS[unitSelect.value] ?? 1
+      ));
+    } else {
+      const input = document.createElement("input");
+      input.name = fieldName;
+      input.type = type;
+      input.value = value;
+      input.required = true;
       input.min = "0.01";
       input.step = "0.01";
+      label.append(input);
     }
-    label.append(input);
     panel.append(label);
   });
 
   const selectFields = [
     ["location", "Location", ["Fridge", "Cabinet", "Freezer"], inventoryItem.location],
-    ["unit", "Unit", ["count", "slices", "oz", "lb", "gal", "cup", "can", "box", "bottle", "bag", "clove", "tbsp", "tsp"], inventoryItem.unit],
     ["category", "Category", ["Produce", "Dairy", "Meat", "Bakery", "Pantry", "Other"], inventoryItem.category]
   ];
   selectFields.forEach(([name, labelText, options, selected]) => {
@@ -323,6 +346,45 @@ function updateShoppingInventoryStatuses() {
   document.querySelectorAll("#shoppingList .shopping-item").forEach(updateShoppingInventoryStatus);
 }
 
+function createModalQuantityControl(name, value, minimum, step, getStep) {
+  const control = document.createElement("div");
+  control.className = "modal-quantity-control";
+
+  const decrement = document.createElement("button");
+  decrement.type = "button";
+  decrement.className = "quantity-step";
+  decrement.textContent = "−";
+  decrement.setAttribute("aria-label", `Decrease ${name}`);
+
+  const input = document.createElement("input");
+  input.name = name;
+  input.type = "number";
+  input.value = value;
+  input.min = String(minimum);
+  input.step = String(step);
+  input.required = true;
+
+  const increment = document.createElement("button");
+  increment.type = "button";
+  increment.className = "quantity-step";
+  increment.textContent = "+";
+  increment.setAttribute("aria-label", `Increase ${name}`);
+
+  decrement.addEventListener("click", () => {
+    const current = Number(input.value) || minimum;
+    const incrementBy = getStep ? Number(getStep()) || step : step;
+    input.value = Number(Math.max(minimum, current - incrementBy).toFixed(2)).toString();
+  });
+  increment.addEventListener("click", () => {
+    const current = Number(input.value) || minimum;
+    const incrementBy = getStep ? Number(getStep()) || step : step;
+    input.value = Number((current + incrementBy).toFixed(2)).toString();
+  });
+
+  control.append(decrement, input, increment);
+  return control;
+}
+
 function createQuantityStepper(quantity, unit, step, minimum, onChange, onAtMinimum) {
   const stepper = document.createElement("div");
   stepper.className = "quantity-stepper";
@@ -333,11 +395,11 @@ function createQuantityStepper(quantity, unit, step, minimum, onChange, onAtMini
   decrement.textContent = "−";
   decrement.setAttribute("aria-label", "Decrease quantity");
   decrement.addEventListener("click", () => {
-    if (quantity === minimum && onAtMinimum) {
+    const nextQuantity = Number(Math.max(minimum, quantity - step).toFixed(2));
+    onChange(nextQuantity);
+    if (nextQuantity === minimum && onAtMinimum) {
       onAtMinimum();
-      return;
     }
-    onChange(Number(Math.max(minimum, quantity - step).toFixed(2)));
   });
 
   const value = document.createElement("span");
@@ -422,7 +484,7 @@ function addInventoryItemToShopping(inventoryItem) {
     const quantity = Number(existing.dataset.qty) + 1;
     existing.dataset.qty = quantity;
     const unit = existing.dataset.unit;
-    const step = unit === "gal" ? 0.25 : unit === "lb" ? 0.5 : 1;
+    const step = UNIT_STEPS[unit] ?? 1;
     existing.querySelector(".quantity-stepper").replaceWith(
       createShoppingStepper(existing, quantity, unit, step)
     );
@@ -435,47 +497,130 @@ function addInventoryItemToShopping(inventoryItem) {
   applyShoppingFilter();
 }
 
-// --- Tab 1: Quick-Add Item (Deep Task Data Entry) ---
-function addInventoryRow() {
-  const nameInput = document.getElementById("addName");
-  const locSelect = document.getElementById("addLoc");
-  const qtyInput = document.getElementById("addQty");
-  const unitInput = document.getElementById("addUnit");
-  const expInput = document.getElementById("addExp");
-
-  const name = nameInput.value.trim();
-  const loc = locSelect.value;
-  const qty = Math.max(0, Number(qtyInput.value) || 0);
-  const unit = unitInput.value;
-  const expires = normalizeDateInput(expInput.value);
-
-  if (!name) {
-    nameInput.focus();
+// --- Tab 1: Add Inventory Item Modal ---
+function showInventoryAddModal() {
+  if (document.getElementById("inventoryAddModal")) {
     return;
   }
-  if (!expires) {
-    expInput.setCustomValidity("Use MM/DD/YYYY.");
-    expInput.reportValidity();
-    expInput.focus();
-    return;
-  }
-  expInput.setCustomValidity("");
 
-  inventory.unshift({
-    id: `inventory-${Date.now()}`,
-    name,
-    qty,
-    unit,
-    step: unit === "gal" ? 0.25 : unit === "lb" ? 0.5 : 1,
-    location: loc,
-    category: "Other",
-    expires
+  const modal = document.createElement("div");
+  modal.id = "inventoryAddModal";
+  modal.className = "inventory-edit-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "inventoryAddTitle");
+
+  const panel = document.createElement("form");
+  panel.className = "inventory-edit-modal-panel";
+
+  const title = document.createElement("h3");
+  title.id = "inventoryAddTitle";
+  title.textContent = "Add inventory item";
+  panel.append(title);
+
+  function addField(name, labelText, input) {
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    input.name = name;
+    label.append(input);
+    panel.append(label);
+  }
+
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.placeholder = "Item name";
+  nameInput.required = true;
+  addField("name", "Item name", nameInput);
+
+  const unitSelect = document.createElement("select");
+  ["count", "slices", "oz", "lb", "gal", "cup", "can", "box", "bottle", "bag", "clove", "tbsp", "tsp"]
+    .forEach((unit) => {
+      const option = document.createElement("option");
+      option.value = unit;
+      option.textContent = unitLabel(unit);
+      unitSelect.append(option);
+    });
+  addField("unit", "Unit", unitSelect);
+
+  const quantityControl = createModalQuantityControl("quantity", 1, 0, 1, () =>
+    UNIT_STEPS[unitSelect.value] ?? 1
+  );
+  addField("quantity", "Quantity", quantityControl);
+  const qtyInput = quantityControl.querySelector("input");
+
+  const locSelect = document.createElement("select");
+  ["Fridge", "Cabinet", "Freezer"].forEach((location) => {
+    const option = document.createElement("option");
+    option.value = location;
+    option.textContent = location;
+    locSelect.append(option);
   });
-  renderInventory();
+  addField("location", "Location", locSelect);
 
-  nameInput.value = "";
-  qtyInput.value = "1";
-  updateShoppingInventoryStatuses();
+  const categorySelect = document.createElement("select");
+  ["Produce", "Dairy", "Meat", "Bakery", "Pantry", "Other"]
+    .forEach((category) => {
+      const option = document.createElement("option");
+      option.value = category;
+      option.textContent = category;
+      categorySelect.append(option);
+    });
+  addField("category", "Category", categorySelect);
+
+  const expirationInput = document.createElement("input");
+  expirationInput.type = "text";
+  expirationInput.value = "11/12/2026";
+  expirationInput.placeholder = "MM/DD/YYYY";
+  expirationInput.inputMode = "numeric";
+  expirationInput.required = true;
+  addField("expires", "Expiration date", expirationInput);
+
+  const error = document.createElement("p");
+  error.className = "inventory-edit-error";
+  error.setAttribute("role", "alert");
+  panel.append(error);
+
+  panel.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const expires = normalizeDateInput(expirationInput.value);
+    const quantity = Number(qtyInput.value);
+    if (!nameInput.value.trim() || !Number.isFinite(quantity) || quantity < 0 || !expires) {
+      error.textContent = "Enter a name, valid non-negative quantity, and date in MM/DD/YYYY format.";
+      expirationInput.focus();
+      return;
+    }
+
+    inventory.unshift({
+      id: `inventory-${Date.now()}`,
+      name: nameInput.value.trim(),
+      qty: quantity,
+      unit: unitSelect.value,
+      location: locSelect.value,
+      category: categorySelect.value,
+      expires
+    });
+    modal.remove();
+    renderInventory();
+    applyInventoryFilters();
+    updateShoppingInventoryStatuses();
+  });
+
+  const actions = document.createElement("div");
+  actions.className = "inventory-edit-modal-actions";
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.textContent = "Cancel";
+  cancelButton.addEventListener("click", () => modal.remove());
+  const addButton = document.createElement("button");
+  addButton.type = "submit";
+  addButton.className = "btn-add";
+  addButton.textContent = "Add item";
+  actions.append(cancelButton, addButton);
+  panel.append(actions);
+
+  modal.append(panel);
+  document.querySelector(".device").append(modal);
+  nameInput.focus();
 }
 
 renderInventory();
@@ -537,8 +682,52 @@ function toggleShoppingItem(checkbox) {
 }
 
 function removeShoppingItem(button) {
-  button.closest(".shopping-item").remove();
-  updateShoppingProgress();
+  const item = button.closest(".shopping-item");
+  const name = item.querySelector(".shopping-item-info strong").textContent;
+
+  if (document.getElementById("shoppingRemoveModal")) {
+    return;
+  }
+
+  const modal = document.createElement("div");
+  modal.id = "shoppingRemoveModal";
+  modal.className = "inventory-zero-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "shoppingRemoveModalTitle");
+
+  const panel = document.createElement("div");
+  panel.className = "inventory-zero-modal-panel";
+
+  const title = document.createElement("h3");
+  title.id = "shoppingRemoveModalTitle";
+  title.textContent = `Remove ${name}?`;
+
+  const message = document.createElement("span");
+  message.textContent = "This item will be removed from the shopping list.";
+  message.className = "inventory-zero-modal-message";
+
+  const removeButton = document.createElement("button");
+  removeButton.type = "button";
+  removeButton.textContent = "Remove";
+  removeButton.addEventListener("click", () => {
+    item.remove();
+    modal.remove();
+    updateShoppingProgress();
+  });
+
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.textContent = "Cancel";
+  cancelButton.addEventListener("click", () => modal.remove());
+
+  const actions = document.createElement("div");
+  actions.className = "inventory-zero-modal-actions";
+  actions.append(removeButton, cancelButton);
+  panel.append(title, message, actions);
+  modal.append(panel);
+  document.querySelector(".device").append(modal);
+  cancelButton.focus();
 }
 
 function showShoppingReceipt() {
@@ -604,7 +793,6 @@ function showShoppingReceipt() {
           name: purchasedItem.name,
           qty: purchasedItem.quantity,
           unit: purchasedItem.unit,
-          step: purchasedItem.unit === "gal" ? 0.25 : purchasedItem.unit === "lb" ? 0.5 : 1,
           location,
           category: "Other",
           expires
@@ -678,27 +866,104 @@ function showShoppingReceipt() {
   cancelButton.focus();
 }
 
-function addShoppingItem() {
-  const nameInput = document.getElementById("shoppingItemName");
-  const categoryInput = document.getElementById("shoppingCategory");
-  const quantityInput = document.getElementById("shoppingQuantity");
-  const unitInput = document.getElementById("shoppingUnit");
-  const name = nameInput.value.trim();
-  const quantity = Math.max(1, Number(quantityInput.value) || 1);
-  const unit = unitInput.value;
-
-  if (!name) {
-    nameInput.focus();
+function showShoppingAddModal() {
+  if (document.getElementById("shoppingAddModal")) {
     return;
   }
 
-  const item = createShoppingItem(name, quantity, unit, categoryInput.value);
-  document.getElementById("shoppingList").prepend(item);
+  const modal = document.createElement("div");
+  modal.id = "shoppingAddModal";
+  modal.className = "add-recipe-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "shoppingAddTitle");
 
-  nameInput.value = "";
-  quantityInput.value = "1";
-  updateShoppingProgress();
-  applyShoppingFilter();
+  const panel = document.createElement("form");
+  panel.className = "add-recipe-panel";
+
+  const title = document.createElement("h3");
+  title.id = "shoppingAddTitle";
+  title.textContent = "Add shopping item";
+  panel.append(title);
+
+  function addField(name, labelText, input) {
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    input.name = name;
+    label.append(input);
+    panel.append(label);
+  }
+
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.placeholder = "Item name";
+  nameInput.required = true;
+  addField("name", "Item name", nameInput);
+
+  let unitSelect;
+  const quantityControl = createModalQuantityControl("quantity", 1, 1, 0.25, () =>
+    unitSelect?.value === "gal" ? 0.25 : unitSelect?.value === "lb" ? 0.5 : 1
+  );
+  addField("quantity", "Quantity", quantityControl);
+  const quantityInput = quantityControl.querySelector("input");
+
+  unitSelect = document.createElement("select");
+  ["count", "slices", "oz", "lb", "gal", "cup", "can", "box", "bottle", "bag", "clove", "tbsp", "tsp"]
+    .forEach((unit) => {
+      const option = document.createElement("option");
+      option.value = unit;
+      option.textContent = unitLabel(unit);
+      unitSelect.append(option);
+    });
+  addField("unit", "Unit", unitSelect);
+
+  const categorySelect = document.createElement("select");
+  ["Produce", "Dairy", "Meat", "Bakery", "Pantry", "Other"].forEach((category) => {
+    const option = document.createElement("option");
+    option.value = category;
+    option.textContent = category;
+    categorySelect.append(option);
+  });
+  addField("category", "Category", categorySelect);
+
+  const error = document.createElement("p");
+  error.className = "add-recipe-error";
+  error.setAttribute("role", "alert");
+  panel.append(error);
+
+  panel.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = nameInput.value.trim();
+    const quantity = Number(quantityInput.value);
+    if (!name || !Number.isFinite(quantity) || quantity < 1) {
+      error.textContent = "Enter an item name and quantity of at least 1.";
+      nameInput.focus();
+      return;
+    }
+
+    const item = createShoppingItem(name, quantity, unitSelect.value, categorySelect.value);
+    document.getElementById("shoppingList").prepend(item);
+    modal.remove();
+    updateShoppingProgress();
+    applyShoppingFilter();
+  });
+
+  const actions = document.createElement("div");
+  actions.className = "add-recipe-actions";
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.textContent = "Cancel";
+  cancelButton.addEventListener("click", () => modal.remove());
+  const addButton = document.createElement("button");
+  addButton.type = "submit";
+  addButton.className = "btn-add";
+  addButton.textContent = "Add item";
+  actions.append(cancelButton, addButton);
+  panel.append(actions);
+
+  modal.append(panel);
+  document.querySelector(".device").append(modal);
+  nameInput.focus();
 }
 
 function createShoppingItem(name, quantity, unit, category) {
@@ -718,8 +983,6 @@ function createShoppingItem(name, quantity, unit, category) {
   const itemName = document.createElement("strong");
   itemName.textContent = name;
 
-  const details = document.createElement("span");
-  details.textContent = category;
   const inventoryStatus = document.createElement("span");
   inventoryStatus.className = "shopping-inventory-status";
 
@@ -730,8 +993,8 @@ function createShoppingItem(name, quantity, unit, category) {
   removeButton.setAttribute("aria-label", `Remove ${name}`);
   removeButton.addEventListener("click", () => removeShoppingItem(removeButton));
 
-  info.append(itemName, details, inventoryStatus);
-  const step = unit === "gal" ? 0.25 : unit === "lb" ? 0.5 : 1;
+  info.append(itemName, inventoryStatus);
+  const step = UNIT_STEPS[unit] ?? 1;
   const stepper = createShoppingStepper(item, quantity, unit, step);
   item.append(checkbox, info, stepper, removeButton);
   updateShoppingInventoryStatus(item);
@@ -1536,10 +1799,9 @@ function renderRecipes() {
     status.className = "recipe-stock-status";
     const missingCount = recipeInventoryStatus(recipe).filter((ingredient) => !ingredient.have).length;
     status.textContent = missingCount
-      ? `Missing ${missingCount} ${missingCount === 1 ? "ingredient" : "ingredients"}`
-      : "Have all ingredients";
+      ? `Missing ${missingCount} ${missingCount === 1 ? "ing" : "ings"}`
+      : "Have all ings";
     status.classList.add(missingCount ? "missing" : "have-all");
-    content.append(status);
 
     const tags = document.createElement("span");
     tags.className = "recipe-tags";
@@ -1550,7 +1812,7 @@ function renderRecipes() {
       tags.append(chip);
     });
 
-    card.append(content, tags);
+    card.append(content, status, tags);
     list.append(card);
   });
 
@@ -1755,7 +2017,7 @@ function addMissingIngredients(missingIngredients) {
       const nextQty = Number((currentQty + ingredient.qty).toFixed(2));
       existing.dataset.qty = nextQty;
       const unit = existing.dataset.unit;
-      const step = unit === "gal" ? 0.25 : unit === "lb" ? 0.5 : 1;
+      const step = UNIT_STEPS[unit] ?? 1;
       existing.querySelector(".quantity-stepper").replaceWith(
         createShoppingStepper(existing, nextQty, unit, step)
       );

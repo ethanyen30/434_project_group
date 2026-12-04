@@ -88,6 +88,20 @@ h1 {
   text-align: left;
 }
 
+.inventory-header-row,
+.shopping-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.inventory-header-row h2,
+.shopping-header-row h2 {
+  margin: 0;
+}
+
 .inv-header h2 {
   margin: 0 0 4px 0;
   font-size: var(--fs-h2);
@@ -225,6 +239,28 @@ h1 {
 
 .quantity-step:hover {
   background-color: var(--border);
+}
+
+.modal-quantity-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin-top: 3px;
+}
+
+.modal-quantity-control input {
+  flex: 1;
+  min-width: 70px;
+  min-height: 48px;
+  text-align: center;
+  appearance: textfield;
+}
+
+.modal-quantity-control input::-webkit-inner-spin-button,
+.modal-quantity-control input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 .quantity-value {
@@ -466,10 +502,6 @@ h1 {
   font-weight: 600;
   font-size: var(--fs-main);
   white-space: nowrap;
-}
-
-.btn-add:hover {
-  background-color: #082248;
 }
 
 /* Tab 2: Shopping List */
@@ -724,8 +756,8 @@ h1 {
 }
 
 .shopping-item input[type="checkbox"] {
-  width: 22px;
-  height: 22px;
+  width: 32px;
+  height: 32px;
   accent-color: var(--navy);
   cursor: pointer;
 }
@@ -773,14 +805,12 @@ h1 {
 .shopping-remove {
   border: none;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--danger);
   cursor: pointer;
   padding: 2px 4px;
-  font-size: var(--fs-main);
-}
-
-.shopping-remove:hover {
-  color: var(--danger);
+  font-size: var(--fs-h1);
+  margin-left: 12px;
+  margin-right: 12px;
 }
 
 .shopping-add {
@@ -1004,7 +1034,21 @@ h1 {
   font-weight: 600;
 }
 
-.recipe-preferences-button {
+.recipe-preferences-button,
+.item-popup-button {
+  min-height: 48px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--surface-alt);
+  color: var(--navy);
+  cursor: pointer;
+  font-size: var(--fs-secondary);
+  font-weight: 600;
+}
+
+.recipe-preferences-button,
+.item-popup-button {
   white-space: nowrap;
 }
 
@@ -1315,6 +1359,7 @@ h1 {
   min-height: 0;
   gap: 8px;
   padding: 6px;
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1334,6 +1379,7 @@ h1 {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  padding-right: 145px;
   gap: 3px;
 }
 
@@ -1349,8 +1395,12 @@ h1 {
 }
 
 .recipe-stock-status {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  max-width: 180px;
   font-size: 25px;
-  text-align: left;
+  text-align: right;
 }
 
 .recipe-stock-status.missing {
