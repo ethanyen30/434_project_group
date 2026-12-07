@@ -10,6 +10,6 @@ const UNIT_STEPS = {
   bottle: 1,
   bag: 1,
   clove: 1,
-  tbsp: 1,
-  tsp: 1
+  tbsp: 0.5,
+  tsp: 0.5
 };

@@ -7,8 +7,8 @@ function displayTab(tabName, tabButton) {
 
   const activeContent = document.getElementById(tabName);
   if (activeContent) {
-    // Inventory relies on flex layout for table sizing
-    activeContent.style.display = (tabName === "inventory") ? "flex" : "block";
+    const usesInnerScroll = ["inventory", "shoppinglist", "recipes"].includes(tabName);
+    activeContent.style.display = usesInnerScroll ? "flex" : "block";
   }
 
   const tablinks = document.getElementsByClassName("tablink");
@@ -28,9 +28,18 @@ if (defaultTabBtn) {
 }
 
 // --- Tab 1: Inventory Filtering & Search ---
-const TODAY = new Date("2026-11-04");
+const TODAY = new Date(2026, 10, 7);
+TODAY.setHours(0, 0, 0, 0);
+const inventoryToday = document.getElementById("inventoryToday");
+inventoryToday.dateTime = [
+  TODAY.getFullYear(),
+  String(TODAY.getMonth() + 1).padStart(2, "0"),
+  String(TODAY.getDate()).padStart(2, "0")
+].join("-");
+inventoryToday.textContent = `${TODAY.getMonth() + 1}/${TODAY.getDate()}`;
 let inventory = structuredClone(INVENTORY);
 let activeLocation = "all";
+let inventorySort = { key: "expires", direction: 1 };
 const locationAbbreviations = {
   Fridge: "Frg",
   Cabinet: "Cab",
@@ -48,6 +57,16 @@ function filterLocation(loc, btnElement) {
 }
 
 function filterInventory() {
+  applyInventoryFilters();
+}
+
+function sortInventory(key) {
+  if (inventorySort.key === key) {
+    inventorySort.direction *= -1;
+  } else {
+    inventorySort = { key, direction: 1 };
+  }
+  renderInventory();
   applyInventoryFilters();
 }
 
@@ -79,7 +98,30 @@ function renderInventory() {
   const tbody = document.getElementById("inventoryList");
   tbody.replaceChildren();
 
-  inventory.forEach((inventoryItem) => {
+  const sortedInventory = inventorySort.key
+    ? [...inventory].sort((a, b) => {
+      const comparison = inventorySort.key === "name"
+        ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+        : parseStoredDate(a.expires) - parseStoredDate(b.expires);
+      return comparison * inventorySort.direction;
+    })
+    : inventory;
+
+  document.querySelectorAll(".inventory-sort-button").forEach((button) => {
+    const key = button.dataset.sortKey;
+    const sorted = inventorySort.key === key;
+    const direction = inventorySort.direction === 1 ? "ascending" : "descending";
+    button.closest("th").setAttribute("aria-sort", sorted ? direction : "none");
+    button.querySelector(".sort-indicator").textContent = sorted
+      ? (inventorySort.direction === 1 ? " ▲" : " ▼")
+      : "";
+    button.setAttribute(
+      "aria-label",
+      `Sort by ${key === "name" ? "item name" : "expiration date"}${sorted ? `, currently ${direction}` : ""}`
+    );
+  });
+
+  sortedInventory.forEach((inventoryItem) => {
     const row = document.createElement("tr");
     row.tabIndex = 0;
     row.setAttribute("aria-label", `Edit ${inventoryItem.name}`);
@@ -107,8 +149,10 @@ function renderInventory() {
     const daysUntilExpiration = Math.ceil((expires - TODAY) / 86400000);
     if (expires < TODAY) {
       expirationCell.className = "expired";
+      row.classList.add("expired");
     } else if (daysUntilExpiration <= 3) {
       expirationCell.className = "exp-soon";
+      row.classList.add("exp-soon");
     }
     const quantityCell = document.createElement("td");
     quantityCell.append(createQuantityStepper(
@@ -153,7 +197,7 @@ function showInventoryEditModal(inventoryItem) {
     const error = panel.querySelector(".inventory-edit-error");
 
     if (!name || !Number.isFinite(quantity) || quantity < 0 || !expires) {
-      error.textContent = "Enter a name, valid non-negative quantity, and date in MM/DD/YYYY format.";
+      error.textContent = "Enter a name, valid non-negative quantity, and expiration date.";
       return;
     }
 
@@ -161,7 +205,6 @@ function showInventoryEditModal(inventoryItem) {
     inventoryItem.location = formData.get("location");
     inventoryItem.qty = quantity;
     inventoryItem.unit = formData.get("unit");
-    inventoryItem.category = formData.get("category");
     inventoryItem.expires = expires;
     modal.remove();
     renderInventory();
@@ -169,9 +212,52 @@ function showInventoryEditModal(inventoryItem) {
     updateShoppingInventoryStatuses();
   });
 
+  const header = document.createElement("div");
+  header.className = "inventory-edit-modal-header";
   const title = document.createElement("h3");
   title.id = "inventoryEditModalTitle";
   title.textContent = `Edit ${inventoryItem.name}`;
+  const removeButton = document.createElement("button");
+  removeButton.type = "button";
+  removeButton.className = "inventory-item-remove-button";
+  removeButton.textContent = "Remove";
+  removeButton.addEventListener("click", () => {
+    removeButton.hidden = true;
+    const confirmation = document.createElement("div");
+    confirmation.className = "inventory-remove-confirm";
+    confirmation.setAttribute("role", "group");
+    confirmation.setAttribute("aria-label", "Confirm removing inventory item");
+
+    const message = document.createElement("span");
+    message.textContent = `Are you sure you want to remove ${inventoryItem.name} from inventory?`;
+    message.setAttribute("role", "alert");
+
+    const confirmButton = document.createElement("button");
+    confirmButton.type = "button";
+    confirmButton.className = "inventory-remove-confirm-button";
+    confirmButton.textContent = "Yes, remove";
+    confirmButton.addEventListener("click", () => {
+      inventory = inventory.filter((item) => item.id !== inventoryItem.id);
+      modal.remove();
+      renderInventory();
+      applyInventoryFilters();
+      updateShoppingInventoryStatuses();
+    });
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.textContent = "Cancel";
+    cancelButton.addEventListener("click", () => {
+      confirmation.remove();
+      removeButton.hidden = false;
+      removeButton.focus();
+    });
+
+    confirmation.append(message, confirmButton, cancelButton);
+    header.after(confirmation);
+    confirmButton.focus();
+  });
+  header.append(title, removeButton);
 
   const nameField = ["name", "Item name", "text", inventoryItem.name];
   const [name, nameLabel, nameType, nameValue] = nameField;
@@ -225,8 +311,7 @@ function showInventoryEditModal(inventoryItem) {
   });
 
   const selectFields = [
-    ["location", "Location", ["Fridge", "Cabinet", "Freezer"], inventoryItem.location],
-    ["category", "Category", ["Produce", "Dairy", "Meat", "Bakery", "Pantry", "Other"], inventoryItem.category]
+    ["location", "Location", ["Fridge", "Cabinet", "Freezer"], inventoryItem.location]
   ];
   selectFields.forEach(([name, labelText, options, selected]) => {
     const label = document.createElement("label");
@@ -249,10 +334,8 @@ function showInventoryEditModal(inventoryItem) {
   expirationLabel.textContent = "Expiration date";
   const expirationInput = document.createElement("input");
   expirationInput.name = "expires";
-  expirationInput.type = "text";
-  expirationInput.value = formatDateInput(inventoryItem.expires);
-  expirationInput.placeholder = "MM/DD/YYYY";
-  expirationInput.inputMode = "numeric";
+  expirationInput.type = "date";
+  expirationInput.value = inventoryItem.expires;
   expirationInput.required = true;
   expirationLabel.append(expirationInput);
   panel.append(expirationLabel);
@@ -273,7 +356,7 @@ function showInventoryEditModal(inventoryItem) {
   saveButton.className = "btn-add";
   saveButton.textContent = "Save changes";
   actions.append(cancelButton, saveButton);
-  panel.prepend(title);
+  panel.prepend(header);
   panel.append(actions);
   modal.append(panel);
   document.querySelector(".device").append(modal);
@@ -298,22 +381,17 @@ function parseStoredDate(dateString) {
   return new Date(year, month - 1, day);
 }
 
-function formatDateInput(dateString) {
-  const [year, month, day] = dateString.split("-").map(Number);
-  return `${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}/${year}`;
-}
-
 function normalizeDateInput(value) {
   if (typeof value !== "string") {
     return null;
   }
-  const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const match = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) {
     return null;
   }
-  const month = Number(match[1]);
-  const day = Number(match[2]);
-  const year = Number(match[3]);
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
   const date = new Date(year, month - 1, day);
   if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
     return null;
@@ -490,7 +568,7 @@ function addInventoryItemToShopping(inventoryItem) {
     );
   } else {
     document.getElementById("shoppingList").prepend(
-      createShoppingItem(inventoryItem.name, 1, inventoryItem.unit, "Inventory")
+      createShoppingItem(inventoryItem.name, 1, inventoryItem.unit)
     );
   }
   updateShoppingProgress();
@@ -557,21 +635,9 @@ function showInventoryAddModal() {
   });
   addField("location", "Location", locSelect);
 
-  const categorySelect = document.createElement("select");
-  ["Produce", "Dairy", "Meat", "Bakery", "Pantry", "Other"]
-    .forEach((category) => {
-      const option = document.createElement("option");
-      option.value = category;
-      option.textContent = category;
-      categorySelect.append(option);
-    });
-  addField("category", "Category", categorySelect);
-
   const expirationInput = document.createElement("input");
-  expirationInput.type = "text";
-  expirationInput.value = "11/12/2026";
-  expirationInput.placeholder = "MM/DD/YYYY";
-  expirationInput.inputMode = "numeric";
+  expirationInput.type = "date";
+  expirationInput.value = "2026-11-12";
   expirationInput.required = true;
   addField("expires", "Expiration date", expirationInput);
 
@@ -585,7 +651,7 @@ function showInventoryAddModal() {
     const expires = normalizeDateInput(expirationInput.value);
     const quantity = Number(qtyInput.value);
     if (!nameInput.value.trim() || !Number.isFinite(quantity) || quantity < 0 || !expires) {
-      error.textContent = "Enter a name, valid non-negative quantity, and date in MM/DD/YYYY format.";
+      error.textContent = "Enter a name, valid non-negative quantity, and expiration date.";
       expirationInput.focus();
       return;
     }
@@ -596,7 +662,6 @@ function showInventoryAddModal() {
       qty: quantity,
       unit: unitSelect.value,
       location: locSelect.value,
-      category: categorySelect.value,
       expires
     });
     modal.remove();
@@ -794,7 +859,6 @@ function showShoppingReceipt() {
           qty: purchasedItem.quantity,
           unit: purchasedItem.unit,
           location,
-          category: "Other",
           expires
         });
       }
@@ -839,10 +903,8 @@ function showShoppingReceipt() {
     expiresLabel.textContent = "Expiration date";
     const expiresInput = document.createElement("input");
     expiresInput.name = "expires";
-    expiresInput.type = "text";
-    expiresInput.value = "11/12/2026";
-    expiresInput.placeholder = "MM/DD/YYYY";
-    expiresInput.inputMode = "numeric";
+    expiresInput.type = "date";
+    expiresInput.value = "2026-11-12";
     expiresInput.required = true;
     expiresLabel.append(expiresInput);
     row.append(locationLabel, expiresLabel);
@@ -917,15 +979,6 @@ function showShoppingAddModal() {
     });
   addField("unit", "Unit", unitSelect);
 
-  const categorySelect = document.createElement("select");
-  ["Produce", "Dairy", "Meat", "Bakery", "Pantry", "Other"].forEach((category) => {
-    const option = document.createElement("option");
-    option.value = category;
-    option.textContent = category;
-    categorySelect.append(option);
-  });
-  addField("category", "Category", categorySelect);
-
   const error = document.createElement("p");
   error.className = "add-recipe-error";
   error.setAttribute("role", "alert");
@@ -941,7 +994,7 @@ function showShoppingAddModal() {
       return;
     }
 
-    const item = createShoppingItem(name, quantity, unitSelect.value, categorySelect.value);
+    const item = createShoppingItem(name, quantity, unitSelect.value);
     document.getElementById("shoppingList").prepend(item);
     modal.remove();
     updateShoppingProgress();
@@ -966,7 +1019,7 @@ function showShoppingAddModal() {
   nameInput.focus();
 }
 
-function createShoppingItem(name, quantity, unit, category) {
+function createShoppingItem(name, quantity, unit) {
   const item = document.createElement("div");
   item.className = "shopping-item";
   item.setAttribute("data-status", "needed");
@@ -1180,8 +1233,7 @@ function addSavedShoppingItem(savedItem) {
   const item = createShoppingItem(
     savedItem.name,
     Number(savedItem.qty) || 1,
-    savedItem.unit || "count",
-    "Saved"
+    savedItem.unit || "count"
   );
   document.getElementById("shoppingList").prepend(item);
   updateShoppingInventoryStatus(item);
@@ -1256,9 +1308,8 @@ function deleteSelectedShoppingList() {
   showSavedListMessage(`Deleted "${selectedName}".`);
 }
 
-renderSavedListOptions();
-updateShoppingProgress();
-updateShoppingProgress();
+renderSavedListOptions("Spaghetti Bolognese");
+loadSelectedShoppingList(false);
 
 let currentDay = "Monday";
 
@@ -1356,7 +1407,6 @@ function recipeMeta(recipe) {
 
 const recipePreferences = {
   allergies: ["dairy"],
-  diet: "None",
   hideAllergens: true,
   favorites: ["chicken-stir-fry"]
 };
@@ -1364,7 +1414,8 @@ const recipeFilters = {
   vegetarian: false,
   "gluten-free": false,
   "dairy-free": false,
-  "not-spicy": false,
+  "nut-free": false,
+  spicy: false,
   favorites: false
 };
 
@@ -1384,70 +1435,73 @@ function recipeInventoryStatus(recipe) {
 function recipeMatchesFilters(recipe, ignoreAllergies = false) {
   const tagMatch = Object.entries(recipeFilters).every(([filter, enabled]) => {
     if (!enabled) return true;
-    if (filter === "not-spicy") return !recipe.tags.includes("spicy");
     if (filter === "favorites") return recipePreferences.favorites.includes(recipe.id);
+    if (filter === "nut-free") return !recipe.allergens.includes("nuts");
     return recipe.tags.includes(filter);
   });
-  const dietMatch = recipePreferences.diet !== "Vegetarian" ||
-    recipe.tags.includes("vegetarian");
   const allergyMatch = ignoreAllergies || !recipePreferences.hideAllergens ||
     !recipe.allergens.some((allergen) => recipePreferences.allergies.includes(allergen));
-  return tagMatch && dietMatch && allergyMatch;
+  return tagMatch && allergyMatch;
 }
 
 function renderRecipeFilters() {
   const container = document.getElementById("recipeFilters");
   container.replaceChildren();
   const filterOptions = [
-    ["vegetarian", "Vegetarian"],
-    ["gluten-free", "Gluten-free"],
-    ["dairy-free", "Dairy-free"],
-    ["not-spicy", "Not spicy"],
-    ["favorites", "Favorites"]
+    ["favorites", "Favs"],
+    ["vegetarian", "Veg"],
+    ["gluten-free", "GF"],
+    ["dairy-free", "DF"],
+    ["nut-free", "NF"],
+    ["spicy", "Spicy"]
   ];
-  const dropdown = document.createElement("details");
-  dropdown.className = "recipe-filter-dropdown";
-  const summary = document.createElement("summary");
-  summary.textContent = "Filter recipes";
-  const options = document.createElement("div");
-  options.className = "recipe-filter-options";
   filterOptions.forEach(([key, label]) => {
     const optionLabel = document.createElement("label");
+    optionLabel.className = key === "favorites"
+      ? "recipe-filter-option recipe-filter-favorites"
+      : "recipe-filter-option";
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.value = key;
     checkbox.checked = recipeFilters[key];
+    let favoriteStar;
+    if (key === "favorites") {
+      checkbox.className = "recipe-favorites-checkbox";
+      checkbox.setAttribute("aria-label", "Filter favorite recipes");
+      optionLabel.title = "Filter favorite recipes";
+      favoriteStar = document.createElement("span");
+      favoriteStar.className = "recipe-favorites-filter-star";
+      favoriteStar.setAttribute("aria-hidden", "true");
+      favoriteStar.textContent = checkbox.checked ? "★" : "☆";
+    }
     checkbox.addEventListener("change", () => {
       recipeFilters[key] = checkbox.checked;
-      const selectedLabels = filterOptions
-        .filter(([filterKey]) => recipeFilters[filterKey])
-        .map(([, filterLabel]) => filterLabel);
-      summary.textContent = selectedLabels.length
-        ? `Filters: ${selectedLabels.join(", ")}`
-        : "Filter recipes";
+      if (favoriteStar) {
+        favoriteStar.textContent = checkbox.checked ? "★" : "☆";
+      }
+      const dietCheckbox = document.querySelector(
+        `#recipePreferences [name="recipeDiet"][value="${key}"]`
+      );
+      if (dietCheckbox) dietCheckbox.checked = checkbox.checked;
       renderRecipes();
     });
-    optionLabel.append(checkbox, label);
-    options.append(optionLabel);
+    if (favoriteStar) {
+      optionLabel.append(checkbox, favoriteStar, document.createTextNode(label));
+    } else {
+      optionLabel.append(checkbox, document.createTextNode(label));
+    }
+    container.append(optionLabel);
   });
-  const selectedLabels = filterOptions
-    .filter(([key]) => recipeFilters[key])
-    .map(([, label]) => label);
-  summary.textContent = selectedLabels.length
-    ? `Filters: ${selectedLabels.join(", ")}`
-    : "Filter recipes";
-  dropdown.append(summary, options);
-  container.append(dropdown);
 }
 
 function renderRecipePreferences() {
   const panel = document.getElementById("recipePreferences");
   panel.replaceChildren();
   const allergyHeading = document.createElement("strong");
-  allergyHeading.textContent = "My allergies";
+  allergyHeading.textContent = "My allergies:";
   const allergyGroup = document.createElement("div");
   allergyGroup.className = "preference-options";
-  ["gluten", "dairy", "eggs", "nuts", "soy"].forEach((allergen) => {
+  ["gluten", "dairy", "nuts"].forEach((allergen) => {
     const label = document.createElement("label");
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
@@ -1455,6 +1509,8 @@ function renderRecipePreferences() {
     checkbox.addEventListener("change", () => {
       recipePreferences.allergies = Array.from(allergyGroup.querySelectorAll("input:checked"))
         .map((input) => input.value);
+      syncAllergyRecipeFilters(allergen);
+      renderRecipeFilters();
       renderRecipes();
     });
     checkbox.value = allergen;
@@ -1463,25 +1519,28 @@ function renderRecipePreferences() {
   });
 
   const dietLabel = document.createElement("strong");
-  dietLabel.textContent = "Diet";
+  dietLabel.className = "recipe-preference-diet-heading";
+  dietLabel.textContent = "Diet:";
+  const dietRow = document.createElement("div");
+  dietRow.className = "recipe-preference-diet-row";
   const dietGroup = document.createElement("div");
   dietGroup.className = "preference-options";
-  ["None", "Vegetarian"].forEach((diet) => {
+  [["vegetarian", "Veg"], ["spicy", "Spicy"]].forEach(([filter, labelText]) => {
     const label = document.createElement("label");
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = "recipeDiet";
-    radio.value = diet;
-    radio.checked = recipePreferences.diet === diet;
-    radio.addEventListener("change", () => {
-      recipePreferences.diet = radio.value;
-      recipeFilters.vegetarian = radio.value === "Vegetarian";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "recipeDiet";
+    checkbox.value = filter;
+    checkbox.checked = recipeFilters[filter];
+    checkbox.addEventListener("change", () => {
+      recipeFilters[filter] = checkbox.checked;
       renderRecipeFilters();
       renderRecipes();
     });
-    label.append(radio, diet);
+    label.append(checkbox, labelText);
     dietGroup.append(label);
   });
+  dietRow.append(dietLabel, dietGroup);
 
   const hideLabel = document.createElement("label");
   const hideCheckbox = document.createElement("input");
@@ -1489,6 +1548,8 @@ function renderRecipePreferences() {
   hideCheckbox.checked = recipePreferences.hideAllergens;
   hideCheckbox.addEventListener("change", () => {
     recipePreferences.hideAllergens = hideCheckbox.checked;
+    syncAllergyRecipeFilters();
+    renderRecipeFilters();
     renderRecipes();
   });
   hideLabel.append(hideCheckbox, "Hide recipes with my allergens");
@@ -1499,7 +1560,20 @@ function renderRecipePreferences() {
   doneButton.addEventListener("click", () => {
     panel.hidden = true;
   });
-  panel.append(allergyHeading, allergyGroup, dietLabel, dietGroup, hideLabel, doneButton);
+  panel.append(allergyHeading, allergyGroup, dietRow, hideLabel, doneButton);
+}
+
+function syncAllergyRecipeFilters(allergen) {
+  if (!allergen || allergen === "nuts") {
+    recipeFilters["nut-free"] = recipePreferences.allergies.includes("nuts");
+  }
+  if (!recipePreferences.hideAllergens) return;
+  if (!allergen || allergen === "gluten") {
+    recipeFilters["gluten-free"] = recipePreferences.allergies.includes("gluten");
+  }
+  if (!allergen || allergen === "dairy") {
+    recipeFilters["dairy-free"] = recipePreferences.allergies.includes("dairy");
+  }
 }
 
 function toggleRecipePreferences() {
@@ -1598,16 +1672,16 @@ function showAddRecipeModal() {
   fields.forEach(([name, labelText, type, placeholder]) => {
     const label = document.createElement("label");
     label.textContent = labelText;
-    const input = document.createElement("input");
-    input.name = name;
-    input.type = type;
-    input.placeholder = placeholder;
-    input.required = true;
     if (type === "number") {
-      input.min = "1";
-      input.step = "1";
+      label.append(createModalQuantityControl(name, Number(placeholder), 1, 1, () => 1));
+    } else {
+      const input = document.createElement("input");
+      input.name = name;
+      input.type = type;
+      input.placeholder = placeholder;
+      input.required = true;
+      label.append(input);
     }
-    label.append(input);
     panel.append(label);
   });
 
@@ -1615,7 +1689,7 @@ function showAddRecipeModal() {
   difficultyLabel.textContent = "Difficulty";
   const difficulty = document.createElement("select");
   difficulty.name = "difficulty";
-  ["Easy", "Medium", "Hard"].forEach((value) => {
+  ["Easy", "Med", "Hard"].forEach((value) => {
     const option = document.createElement("option");
     option.value = value;
     option.textContent = value;
@@ -1699,13 +1773,6 @@ function createNewIngredientRow() {
   nameInput.type = "text";
   nameInput.placeholder = "Ingredient name";
   nameInput.required = true;
-  const quantityInput = document.createElement("input");
-  quantityInput.name = "ingredientQty";
-  quantityInput.type = "number";
-  quantityInput.min = "0.01";
-  quantityInput.step = "0.01";
-  quantityInput.placeholder = "Qty";
-  quantityInput.required = true;
   const unitSelect = document.createElement("select");
   unitSelect.name = "ingredientUnit";
   ["count", "slices", "oz", "lb", "gal", "cup", "can", "box", "bottle", "bag", "clove", "tbsp", "tsp"]
@@ -1715,6 +1782,18 @@ function createNewIngredientRow() {
       option.textContent = unitLabel(unit);
       unitSelect.append(option);
     });
+
+  const quantityControl = createModalQuantityControl(
+    "ingredientQty",
+    "",
+    0,
+    UNIT_STEPS[unitSelect.value] ?? 1,
+    () => UNIT_STEPS[unitSelect.value] ?? 1
+  );
+  const quantityInput = quantityControl.querySelector("input");
+  quantityInput.placeholder = "Qty";
+  quantityInput.step = "0.01";
+
   nameInput.addEventListener("input", () => {
     const matchingItem = inventory.find((item) =>
       normalizedName(item.name) === normalizedName(nameInput.value)
@@ -1729,7 +1808,7 @@ function createNewIngredientRow() {
   removeButton.className = "new-recipe-remove-button";
   removeButton.textContent = "Remove";
   removeButton.addEventListener("click", () => row.remove());
-  row.append(nameInput, quantityInput, unitSelect, removeButton);
+  row.append(nameInput, quantityControl, unitSelect, removeButton);
   return row;
 }
 
@@ -1780,10 +1859,41 @@ function renderRecipes() {
     }
     if (!recipeMatchesFilters(recipe)) return;
     visibleCount++;
-    const card = document.createElement("button");
-    card.type = "button";
+    const card = document.createElement("article");
     card.className = "recipe-card";
-    card.addEventListener("click", () => showRecipeDetail(recipe.id));
+
+    const favoriteButton = document.createElement("button");
+    favoriteButton.type = "button";
+    favoriteButton.className = "recipe-card-favorite";
+    const isFavorite = recipePreferences.favorites.includes(recipe.id);
+    favoriteButton.textContent = isFavorite ? "★" : "☆";
+    favoriteButton.classList.toggle("is-favorite", isFavorite);
+    favoriteButton.setAttribute("aria-label", `${isFavorite ? "Remove" : "Add"} ${recipe.name} ${isFavorite ? "from" : "to"} favorites`);
+    favoriteButton.setAttribute("aria-pressed", String(isFavorite));
+    favoriteButton.addEventListener("click", () => {
+      const favoriteIndex = recipePreferences.favorites.indexOf(recipe.id);
+      if (favoriteIndex >= 0) {
+        recipePreferences.favorites.splice(favoriteIndex, 1);
+      } else {
+        recipePreferences.favorites.push(recipe.id);
+      }
+      const isFavoriteNow = recipePreferences.favorites.includes(recipe.id);
+      favoriteButton.textContent = isFavoriteNow ? "★" : "☆";
+      favoriteButton.classList.toggle("is-favorite", isFavoriteNow);
+      favoriteButton.setAttribute(
+        "aria-label",
+        `${isFavoriteNow ? "Remove" : "Add"} ${recipe.name} ${isFavoriteNow ? "from" : "to"} favorites`
+      );
+      favoriteButton.setAttribute("aria-pressed", String(isFavoriteNow));
+      if (recipeFilters.favorites) {
+        renderRecipes();
+      }
+    });
+
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.className = "recipe-card-open";
+    openButton.addEventListener("click", () => showRecipeDetail(recipe.id));
 
     const content = document.createElement("span");
     content.className = "recipe-card-content";
@@ -1803,16 +1913,8 @@ function renderRecipes() {
       : "Have all ings";
     status.classList.add(missingCount ? "missing" : "have-all");
 
-    const tags = document.createElement("span");
-    tags.className = "recipe-tags";
-    recipe.tags.forEach((tag) => {
-      const chip = document.createElement("span");
-      chip.className = "recipe-tag";
-      chip.textContent = tag;
-      tags.append(chip);
-    });
-
-    card.append(content, status, tags);
+    openButton.append(content, status);
+    card.append(openButton, favoriteButton);
     list.append(card);
   });
 
@@ -1833,6 +1935,7 @@ function showRecipeDetail(recipeId) {
   const list = document.getElementById("recipeList");
   const header = document.querySelector(".recipe-header");
   const detail = document.getElementById("recipeDetail");
+  document.getElementById("recipePreferences").hidden = true;
   list.hidden = true;
   header.hidden = true;
   document.getElementById("recipeFilters").hidden = true;
@@ -1868,12 +1971,47 @@ function showRecipeDetail(recipeId) {
   topBar.append(backButton, heading, favoriteButton);
 
   const allergy = recipe.allergens.find((allergen) => recipePreferences.allergies.includes(allergen));
+  let allergyBanner;
   if (allergy) {
-    const allergyBanner = document.createElement("div");
+    allergyBanner = document.createElement("div");
     allergyBanner.className = "recipe-allergy-banner";
     allergyBanner.textContent = `⚠ Contains ${allergy} — on your allergy list`;
-    detail.append(allergyBanner);
   }
+
+  const allergenLabels = recipe.allergens.map((allergen) =>
+    `${allergen.charAt(0).toUpperCase()}${allergen.slice(1)}`
+  );
+  const dietLabels = [
+    ["vegetarian", "Vegetarian"],
+    ["gluten-free", "Gluten-free"],
+    ["dairy-free", "Dairy-free"],
+    ["spicy", "Spicy"]
+  ]
+    .filter(([tag]) => recipe.tags.includes(tag))
+    .map(([, label]) => label);
+  if (!recipe.allergens.includes("nuts")) {
+    dietLabels.push("Nut-free");
+  }
+
+  const dietaryInfo = document.createElement("section");
+  dietaryInfo.className = "recipe-dietary-info";
+  const dietaryHeading = document.createElement("h4");
+  dietaryHeading.textContent = "Allergy & diet information";
+  const allergensLine = document.createElement("p");
+  const allergensLabel = document.createElement("strong");
+  allergensLabel.textContent = "Allergens: ";
+  allergensLine.append(
+    allergensLabel,
+    document.createTextNode(allergenLabels.length ? allergenLabels.join(", ") : "None listed")
+  );
+  const dietLine = document.createElement("p");
+  const dietLabel = document.createElement("strong");
+  dietLabel.textContent = "Diet: ";
+  dietLine.append(
+    dietLabel,
+    document.createTextNode(dietLabels.length ? dietLabels.join(", ") : "None listed")
+  );
+  dietaryInfo.append(dietaryHeading, allergensLine, dietLine);
 
   const columns = document.createElement("div");
   columns.className = "recipe-detail-columns";
@@ -1995,7 +2133,11 @@ function showRecipeDetail(recipeId) {
   scheduleControls.append(daySelect, mealSelect, scheduleBtn);
   scheduleBox.append(scheduleControls, scheduleStatus);
 
-  detail.append(topBar, columns, missingAction, scheduleBox);
+  detail.append(topBar);
+  if (allergyBanner) {
+    detail.append(allergyBanner);
+  }
+  detail.append(dietaryInfo, columns, missingAction, scheduleBox);
 }
 
 function showRecipeList() {
@@ -2023,7 +2165,7 @@ function addMissingIngredients(missingIngredients) {
       );
     } else {
       document.getElementById("shoppingList").prepend(
-        createShoppingItem(ingredient.name, ingredient.qty, ingredient.unit, "Other")
+        createShoppingItem(ingredient.name, ingredient.qty, ingredient.unit)
       );
     }
     added++;
@@ -2033,5 +2175,6 @@ function addMissingIngredients(missingIngredients) {
   return added;
 }
 
+syncAllergyRecipeFilters();
 renderRecipeFilters();
 renderRecipes();

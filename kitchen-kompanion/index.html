@@ -16,6 +16,7 @@
                     <button type="button" class="item-popup-button" onclick="showInventoryAddModal()">+ Add item</button>
                 </div>
                 <p>Track your food items at home and their expiration dates</p>
+                <p class="inventory-today">Today: <time id="inventoryToday"></time></p>
                 <div class="inv-controls">
                     <input type="text" id="invSearch" placeholder="Search inventory..." onkeyup="filterInventory()">
                     <div class="subtabs">
@@ -24,7 +25,7 @@
                         <button type="button" class="subtab-btn" onclick="filterLocation('Cabinet', this)">Cabinet</button>
                         <button type="button" class="subtab-btn" onclick="filterLocation('Freezer', this)">Freezer</button>
                     </div>
-                    <button type="button" class="inventory-clear" onclick="clearInventory()">Clear inventory</button>
+                    <!-- <button type="button" class="inventory-clear" onclick="clearInventory()">Clear inventory</button> -->
                 </div>
             </div>
 
@@ -33,9 +34,17 @@
                 <table class="inv-table">
                     <thead>
                         <tr>
-                            <th style="width: 34%;">Item</th>
+                            <th style="width: 34%;" aria-sort="none">
+                                <button type="button" class="inventory-sort-button" data-sort-key="name" aria-label="Sort by item name" onclick="sortInventory('name')">
+                                    Item <span class="sort-indicator" aria-hidden="true"></span>
+                                </button>
+                            </th>
                             <th style="width: 13%;">Loc</th>
-                            <th style="width: 16%;">Exp</th>
+                            <th style="width: 16%;" aria-sort="none">
+                                <button type="button" class="inventory-sort-button" data-sort-key="expires" aria-label="Sort by expiration date" onclick="sortInventory('expires')">
+                                    Exp <span class="sort-indicator" aria-hidden="true"></span>
+                                </button>
+                            </th>
                             <th style="width: 37%;">Qty</th>
                         </tr>
                     </thead>
