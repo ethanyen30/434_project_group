@@ -70,9 +70,54 @@ function sortInventory(key) {
   applyInventoryFilters();
 }
 
-function clearInventory() {
-  inventory = [];
-  renderInventory();
+function confirmClearInventory() {
+  if (!inventory.length || document.getElementById("clearInventoryModal")) {
+    return;
+  }
+
+  const modal = document.createElement("div");
+  modal.id = "clearInventoryModal";
+  modal.className = "inventory-zero-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-labelledby", "clearInventoryTitle");
+
+  const panel = document.createElement("div");
+  panel.className = "inventory-zero-modal-panel";
+
+  const title = document.createElement("h3");
+  title.id = "clearInventoryTitle";
+  title.textContent = "Clear entire inventory?";
+
+  const message = document.createElement("span");
+  message.className = "inventory-zero-modal-message";
+  message.textContent = `This will permanently remove all ${inventory.length} items from your inventory.`;
+
+  const actions = document.createElement("div");
+  actions.className = "inventory-zero-modal-actions";
+
+  const confirmButton = document.createElement("button");
+  confirmButton.type = "button";
+  confirmButton.style.backgroundColor = "var(--danger)";
+  confirmButton.style.color = "#ffffff";
+  confirmButton.textContent = "Yes, clear all";
+  confirmButton.addEventListener("click", () => {
+    inventory = [];
+    modal.remove();
+    renderInventory();
+    updateShoppingInventoryStatuses();
+  });
+
+  const cancelButton = document.createElement("button");
+  cancelButton.type = "button";
+  cancelButton.textContent = "Cancel";
+  cancelButton.addEventListener("click", () => modal.remove());
+
+  actions.append(confirmButton, cancelButton);
+  panel.append(title, message, actions);
+  modal.append(panel);
+  document.querySelector(".device").append(modal);
+  cancelButton.focus();
 }
 
 function applyInventoryFilters() {
@@ -141,6 +186,12 @@ function renderInventory() {
 
     const nameCell = document.createElement("td");
     nameCell.textContent = inventoryItem.name;
+    const cue = document.createElement("span");
+    cue.className = "inv-row-cue";
+    cue.setAttribute("aria-hidden", "true");
+    cue.textContent = " ›";
+    nameCell.append(cue);
+
     const locationCell = document.createElement("td");
     locationCell.textContent = locationAbbreviations[inventoryItem.location] || inventoryItem.location;
     const expirationCell = document.createElement("td");
@@ -259,14 +310,12 @@ function showInventoryEditModal(inventoryItem) {
   });
   header.append(title, removeButton);
 
-  const nameField = ["name", "Item name", "text", inventoryItem.name];
-  const [name, nameLabel, nameType, nameValue] = nameField;
   const nameLabelElement = document.createElement("label");
-  nameLabelElement.textContent = nameLabel;
+  nameLabelElement.textContent = "Item name";
   const nameInput = document.createElement("input");
-  nameInput.name = name;
-  nameInput.type = nameType;
-  nameInput.value = nameValue;
+  nameInput.name = "name";
+  nameInput.type = "text";
+  nameInput.value = inventoryItem.name;
   nameInput.required = true;
   nameLabelElement.append(nameInput);
   panel.append(nameLabelElement);
@@ -287,48 +336,27 @@ function showInventoryEditModal(inventoryItem) {
   unitLabelElement.append(unitSelect);
   panel.append(unitLabelElement);
 
-  const fields = [
-    ["quantity", "Quantity", "number", inventoryItem.qty]
-  ];
-  fields.forEach(([fieldName, labelText, type, value]) => {
-    const label = document.createElement("label");
-    label.textContent = labelText;
-    if (fieldName === "quantity") {
-      label.append(createModalQuantityControl("quantity", value, 0, UNIT_STEPS[unitSelect.value] ?? 1, () =>
-        UNIT_STEPS[unitSelect.value] ?? 1
-      ));
-    } else {
-      const input = document.createElement("input");
-      input.name = fieldName;
-      input.type = type;
-      input.value = value;
-      input.required = true;
-      input.min = "0.01";
-      input.step = "0.01";
-      label.append(input);
-    }
-    panel.append(label);
-  });
+  const quantityLabel = document.createElement("label");
+  quantityLabel.textContent = "Quantity";
+  quantityLabel.append(createModalQuantityControl("quantity", inventoryItem.qty, 0, UNIT_STEPS[unitSelect.value] ?? 1, () =>
+    UNIT_STEPS[unitSelect.value] ?? 1
+  ));
+  panel.append(quantityLabel);
 
-  const selectFields = [
-    ["location", "Location", ["Fridge", "Cabinet", "Freezer"], inventoryItem.location]
-  ];
-  selectFields.forEach(([name, labelText, options, selected]) => {
-    const label = document.createElement("label");
-    label.textContent = labelText;
-    const select = document.createElement("select");
-    select.name = name;
-    select.required = true;
-    options.forEach((optionValue) => {
-      const option = document.createElement("option");
-      option.value = optionValue;
-      option.textContent = unitLabel(optionValue);
-      option.selected = optionValue === selected;
-      select.append(option);
-    });
-    label.append(select);
-    panel.append(label);
+  const locLabel = document.createElement("label");
+  locLabel.textContent = "Location";
+  const locSelect = document.createElement("select");
+  locSelect.name = "location";
+  locSelect.required = true;
+  ["Fridge", "Cabinet", "Freezer"].forEach((optionValue) => {
+    const option = document.createElement("option");
+    option.value = optionValue;
+    option.textContent = unitLabel(optionValue);
+    option.selected = optionValue === inventoryItem.location;
+    locSelect.append(option);
   });
+  locLabel.append(locSelect);
+  panel.append(locLabel);
 
   const expirationLabel = document.createElement("label");
   expirationLabel.textContent = "Expiration date";
@@ -473,11 +501,14 @@ function createQuantityStepper(quantity, unit, step, minimum, onChange, onAtMini
   decrement.textContent = "−";
   decrement.setAttribute("aria-label", "Decrease quantity");
   decrement.addEventListener("click", () => {
+    if (quantity === minimum) {
+      if (onAtMinimum) {
+        onAtMinimum();
+      }
+      return;
+    }
     const nextQuantity = Number(Math.max(minimum, quantity - step).toFixed(2));
     onChange(nextQuantity);
-    if (nextQuantity === minimum && onAtMinimum) {
-      onAtMinimum();
-    }
   });
 
   const value = document.createElement("span");
@@ -689,19 +720,6 @@ function showInventoryAddModal() {
 }
 
 renderInventory();
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // --- Tab 2: Independent Shopping List ---
 let activeShoppingFilter = "all";
@@ -1313,46 +1331,17 @@ loadSelectedShoppingList(false);
 
 let currentDay = "Monday";
 
-
-//storing meals per day of week
+// Storing meals per day of week
 const mealPlans = {
-  Monday: {
-    breakfast: "",
-    lunch: "",
-    dinner: ""
-  },
-  Tuesday: {
-    breakfast: "",
-    lunch: "",
-    dinner: ""
-  },
-  Wednesday: {
-    breakfast: "",
-    lunch: "",
-    dinner: ""
-  },
-  Thursday: {
-    breakfast: "",
-    lunch: "",
-    dinner: ""
-  },
-  Friday: {
-    breakfast: "",
-    lunch: "",
-    dinner: ""
-  },
-  Saturday: {
-    breakfast: "",
-    lunch: "",
-    dinner: ""
-  },
-  Sunday: {
-    breakfast: "",
-    lunch: "",
-    dinner: ""
-  }
+  Monday: { breakfast: "", lunch: "", dinner: "" },
+  Tuesday: { breakfast: "", lunch: "", dinner: "" },
+  Wednesday: { breakfast: "", lunch: "", dinner: "" },
+  Thursday: { breakfast: "", lunch: "", dinner: "" },
+  Friday: { breakfast: "", lunch: "", dinner: "" },
+  Saturday: { breakfast: "", lunch: "", dinner: "" },
+  Sunday: { breakfast: "", lunch: "", dinner: "" }
 };
-// swaps day display and meals
+
 function showDay(day, button) {
   currentDay = day;
 
@@ -1372,7 +1361,6 @@ function showDay(day, button) {
     mealPlans[day].dinner || "No meal planned";
 }
 
-// adds customized meal to prep
 function addMeal() {
   const mealType = document.getElementById("mealType").value;
   const mealName = document.getElementById("mealName").value.trim();
@@ -1385,18 +1373,9 @@ function addMeal() {
   mealPlans[currentDay][mealType] = mealName;
 
   const cards = document.querySelectorAll(".meal-card");
-
-  if (mealType === "breakfast") {
-    cards[0].querySelector("p").textContent = mealName;
-  }
-
-  if (mealType === "lunch") {
-    cards[1].querySelector("p").textContent = mealName;
-  }
-
-  if (mealType === "dinner") {
-    cards[2].querySelector("p").textContent = mealName;
-  }
+  if (mealType === "breakfast") cards[0].querySelector("p").textContent = mealName;
+  if (mealType === "lunch") cards[1].querySelector("p").textContent = mealName;
+  if (mealType === "dinner") cards[2].querySelector("p").textContent = mealName;
 
   document.getElementById("mealName").value = "";
 }
@@ -2041,6 +2020,7 @@ function showRecipeDetail(recipeId) {
   });
   stepsSection.append(stepsHeading, steps);
   columns.append(ingredientsSection, stepsSection);
+
   const missing = statusItems.filter((ingredient) => !ingredient.have);
   const missingAction = document.createElement("div");
   missingAction.className = "missing-recipe-action";
@@ -2065,6 +2045,7 @@ function showRecipeDetail(recipeId) {
     }
   });
   missingAction.append(addButton, result);
+
   const scheduleBox = document.createElement("div");
   scheduleBox.className = "recipe-schedule-box";
   const scheduleHeading = document.createElement("h4");
@@ -2096,48 +2077,70 @@ function showRecipeDetail(recipeId) {
   scheduleBtn.textContent = "+ Add to Meal Prep";
   const scheduleStatus = document.createElement("span");
   scheduleStatus.className = "recipe-schedule-status";
+
   scheduleBtn.addEventListener("click", () => {
     const selectedDay = daySelect.value;
     const selectedMeal = mealSelect.value;
-    mealPlans[selectedDay][selectedMeal] = recipe.name;
-    const freshStatusItems = recipeInventoryStatus(recipe);
-    const missing = freshStatusItems.filter((ingredient) => !ingredient.have);
-    if (missing.length > 0) {
-      scheduleStatus.className = "recipe-schedule-status warning";
-      scheduleStatus.textContent = `Scheduled for ${selectedDay}! Missing ${missing.length} ingredients.`;
-      showInlineConfirmation(`Add ${missing.length} missing items to Shopping List?`, () => {
-        addMissingIngredients(missing);
-        scheduleStatus.textContent = `Scheduled for ${selectedDay} & missing items added to cart!`;
-      });
-    } else {
-      scheduleStatus.className = "recipe-schedule-status success";
-      scheduleStatus.textContent = `Scheduled for ${selectedDay}! All ingredients are in stock.`;
-    }
-    const dayButtons = document.querySelectorAll(".day-btn");
-    const dayLabels = {
-      Monday: "Mon",
-      Tuesday: "Tue",
-      Wednesday: "Wed",
-      Thursday: "Thu",
-      Friday: "Fri",
-      Saturday: "Sat",
-      Sunday: "Sun"
+    const existingMeal = mealPlans[selectedDay][selectedMeal];
+
+    const applySchedule = () => {
+      mealPlans[selectedDay][selectedMeal] = recipe.name;
+      const freshStatusItems = recipeInventoryStatus(recipe);
+      const missingNow = freshStatusItems.filter((ingredient) => !ingredient.have);
+      if (missingNow.length > 0) {
+        scheduleStatus.className = "recipe-schedule-status warning";
+        scheduleStatus.textContent = `Scheduled for ${selectedDay} (${selectedMeal})! Missing ${missingNow.length} ingredients. `;
+        const addMissingNowBtn = document.createElement("button");
+        addMissingNowBtn.type = "button";
+        addMissingNowBtn.className = "view-shopping-list";
+        addMissingNowBtn.textContent = "Add missing to list";
+        addMissingNowBtn.addEventListener("click", () => {
+          addMissingIngredients(missingNow);
+          scheduleStatus.className = "recipe-schedule-status success";
+          scheduleStatus.textContent = `Scheduled for ${selectedDay} & ${missingNow.length} missing items added!`;
+        });
+        scheduleStatus.append(addMissingNowBtn);
+      } else {
+        scheduleStatus.className = "recipe-schedule-status success";
+        scheduleStatus.textContent = `Scheduled for ${selectedDay} (${selectedMeal})! All ingredients in stock.`;
+      }
+      const dayButtons = document.querySelectorAll(".day-btn");
+      const dayLabels = {
+        Monday: "Mon", Tuesday: "Tue", Wednesday: "Wed",
+        Thursday: "Thu", Friday: "Fri", Saturday: "Sat", Sunday: "Sun"
+      };
+      const selectedDayBtn = Array.from(dayButtons).find(
+        (button) => button.textContent.trim() === dayLabels[selectedDay]
+      );
+      if (selectedDayBtn) {
+        showDay(selectedDay, selectedDayBtn);
+      }
     };
-    const selectedDayBtn = Array.from(dayButtons).find(
-      (button) => button.textContent.trim() === dayLabels[selectedDay]
-    );
-    if (selectedDayBtn) {
-      showDay(selectedDay, selectedDayBtn);
+
+    if (existingMeal && existingMeal !== recipe.name) {
+      scheduleStatus.className = "recipe-schedule-status warning";
+      scheduleStatus.textContent = `${selectedDay} ${selectedMeal} has "${existingMeal}". `;
+      const confirmOverwrite = document.createElement("button");
+      confirmOverwrite.type = "button";
+      confirmOverwrite.className = "view-shopping-list";
+      confirmOverwrite.textContent = "Overwrite";
+      confirmOverwrite.addEventListener("click", applySchedule);
+      scheduleStatus.append(confirmOverwrite);
+    } else {
+      applySchedule();
     }
   });
+
   scheduleControls.append(daySelect, mealSelect, scheduleBtn);
   scheduleBox.append(scheduleControls, scheduleStatus);
 
-  detail.append(topBar);
+  const detailBody = document.createElement("div");
+  detailBody.className = "recipe-detail-body";
   if (allergyBanner) {
-    detail.append(allergyBanner);
+    detailBody.append(allergyBanner);
   }
-  detail.append(dietaryInfo, columns, missingAction, scheduleBox);
+  detailBody.append(dietaryInfo, columns, missingAction, scheduleBox);
+  detail.append(topBar, detailBody);
 }
 
 function showRecipeList() {
@@ -2178,3 +2181,40 @@ function addMissingIngredients(missingIngredients) {
 syncAllergyRecipeFilters();
 renderRecipeFilters();
 renderRecipes();
+
+// --- Simulated Mobile On-Screen Keyboard ---
+let activeTextInput = null;
+
+document.addEventListener("focusin", (event) => {
+  const target = event.target;
+  if (target.matches('input[type="text"], input:not([type])')) {
+    activeTextInput = target;
+    const kb = document.getElementById("virtualKeyboard");
+    const label = document.getElementById("vkTargetLabel");
+    if (kb && label) {
+      label.textContent = `Editing: ${target.placeholder || target.name || "Text"}`;
+      kb.hidden = false;
+    }
+  }
+});
+
+function hideVirtualKeyboard() {
+  const kb = document.getElementById("virtualKeyboard");
+  if (kb) kb.hidden = true;
+  activeTextInput = null;
+}
+
+document.querySelectorAll("#virtualKeyboard [data-key]").forEach((keyBtn) => {
+  keyBtn.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    if (!activeTextInput) return;
+    const key = keyBtn.dataset.key;
+    if (key === "BACKSPACE") {
+      activeTextInput.value = activeTextInput.value.slice(0, -1);
+    } else {
+      activeTextInput.value += key;
+    }
+    activeTextInput.dispatchEvent(new Event("input", { bubbles: true }));
+    activeTextInput.dispatchEvent(new Event("keyup", { bubbles: true }));
+  });
+});

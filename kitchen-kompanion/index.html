@@ -19,13 +19,15 @@
                 <p class="inventory-today">Today: <time id="inventoryToday"></time></p>
                 <div class="inv-controls">
                     <input type="text" id="invSearch" placeholder="Search inventory..." onkeyup="filterInventory()">
-                    <div class="subtabs">
-                        <button type="button" class="subtab-btn active" onclick="filterLocation('all', this)">All</button>
-                        <button type="button" class="subtab-btn" onclick="filterLocation('Fridge', this)">Fridge</button>
-                        <button type="button" class="subtab-btn" onclick="filterLocation('Cabinet', this)">Cabinet</button>
-                        <button type="button" class="subtab-btn" onclick="filterLocation('Freezer', this)">Freezer</button>
+                    <div class="inv-filter-row">
+                        <div class="subtabs">
+                            <button type="button" class="subtab-btn active" onclick="filterLocation('all', this)">All</button>
+                            <button type="button" class="subtab-btn" onclick="filterLocation('Fridge', this)">Fridge</button>
+                            <button type="button" class="subtab-btn" onclick="filterLocation('Cabinet', this)">Cabinet</button>
+                            <button type="button" class="subtab-btn" onclick="filterLocation('Freezer', this)">Freezer</button>
+                        </div>
+                        <button type="button" class="inventory-clear" onclick="confirmClearInventory()">Clear</button>
                     </div>
-                    <!-- <button type="button" class="inventory-clear" onclick="clearInventory()">Clear inventory</button> -->
                 </div>
             </div>
 
@@ -51,7 +53,6 @@
                     <tbody id="inventoryList"></tbody>
                 </table>
             </div>
-
         </div>
 
         <!-- Tab 2: Shopping List -->
@@ -88,7 +89,6 @@
 
             <div class="shopping-list" id="shoppingList">
             </div>
-
         </div>
 
         <!-- Tab 3: Recipes -->
@@ -104,8 +104,6 @@
             <div class="recipe-list" id="recipeList"></div>
             <div id="recipeDetail" hidden></div>
         </div>
-
-
 
         <!-- Tab 4: Meal Prep -->
         <div id="mealprep" class="tabcontent">
@@ -159,10 +157,37 @@
             </div>
         </div>
 
+        <!-- Simulated Mobile On-Screen Keyboard Demonstration -->
+        <div id="virtualKeyboard" class="virtual-keyboard" hidden aria-label="On-screen keyboard">
+            <div class="vk-toolbar">
+                <span id="vkTargetLabel">Typing...</span>
+                <button type="button" class="vk-done" onclick="hideVirtualKeyboard()">Done</button>
+            </div>
+            <div class="vk-row">
+                <button type="button" data-key="q">q</button><button type="button" data-key="w">w</button>
+                <button type="button" data-key="e">e</button><button type="button" data-key="r">r</button>
+                <button type="button" data-key="t">t</button><button type="button" data-key="y">y</button>
+                <button type="button" data-key="u">u</button><button type="button" data-key="i">i</button>
+                <button type="button" data-key="o">o</button><button type="button" data-key="p">p</button>
+            </div>
+            <div class="vk-row">
+                <button type="button" data-key="a">a</button><button type="button" data-key="s">s</button>
+                <button type="button" data-key="d">d</button><button type="button" data-key="f">f</button>
+                <button type="button" data-key="g">g</button><button type="button" data-key="h">h</button>
+                <button type="button" data-key="j">j</button><button type="button" data-key="k">k</button>
+                <button type="button" data-key="l">l</button>
+            </div>
+            <div class="vk-row">
+                <button type="button" data-key="z">z</button><button type="button" data-key="x">x</button>
+                <button type="button" data-key="c">c</button><button type="button" data-key="v">v</button>
+                <button type="button" data-key="b">b</button><button type="button" data-key="n">n</button>
+                <button type="button" data-key="m">m</button><button type="button" data-key="BACKSPACE" class="vk-wide">⌫</button>
+            </div>
+            <div class="vk-row">
+                <button type="button" data-key=" " class="vk-space">Space</button>
+            </div>
+        </div>
 
-
-
-        
         <!-- Persistent Bottom Navigation Bar -->
         <div class="tabs">
             <button class="tablink" onclick="displayTab('inventory', this)" id="defaultOpen">

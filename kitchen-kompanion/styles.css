@@ -6,14 +6,14 @@
   --bg: #fdf6ec;
   --surface: #fffaf3;
   --surface-alt: #f6ead8;
-  --text-secondary: #5b4636;
-  --border: #e6d5bd;
+  --text-secondary: #463528;
+  --border: #d4bfa2;
   --fs-h1: 40px;
   --fs-h2: 36px;
   --fs-main: 28px;
-  --fs-secondary: 29px;
-  --success: #2e7d4f;
-  --warning: #ff7b47;
+  --fs-secondary: 26px;
+  --success: #1f633b;
+  --warning: #b53d00;
   --danger: #b42318;
 }
 
@@ -42,10 +42,12 @@ body {
   padding: 20px 0;
   background-color: #ffffff;
   font-family: "Quicksand", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-weight: 600;
 }
 
 button, input, select, textarea, option, optgroup {
   font-family: inherit;
+  font-weight: inherit;
 }
 
 /* 640x960 Target Device Frame */
@@ -72,7 +74,7 @@ h1 {
 .tabcontent {
   display: none;
   position: absolute;
-  inset: 0 0 100px 0; /* Leaves exactly 100px for bottom nav bar */
+  inset: 0 0 100px 0;
   overflow-y: auto;
   overflow-x: hidden;
   text-align: center;
@@ -81,7 +83,7 @@ h1 {
 /* Tab 1: Inventory View Layout */
 #inventory {
   inset: 0 0 100px 0;
-  display: none; /* Toggled by script.js */
+  display: none;
   flex-direction: column;
   overflow: hidden;
   padding: 8px;
@@ -117,7 +119,7 @@ h1 {
 
 .inv-header .inventory-today {
   color: var(--navy);
-  font-weight: 600;
+  font-weight: 700;
   text-align: right;
 }
 
@@ -135,15 +137,23 @@ h1 {
   border: 1px solid var(--border);
   border-radius: 6px;
   outline: none;
+  color: var(--navy);
 }
 
 #invSearch:focus {
   border-color: var(--navy);
 }
 
-/* Inventory Location Filter Tabs */
+/* Inventory Location Filter Tabs + Clear Button */
+.inv-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .subtabs {
   display: flex;
+  flex: 1;
   gap: 3px;
 }
 
@@ -157,7 +167,7 @@ h1 {
   border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 700;
   transition: background-color 0.15s ease;
 }
 
@@ -168,15 +178,21 @@ h1 {
 }
 
 .inventory-clear {
-  min-height: 48px;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
+  min-height: 44px;
+  padding: 3px 10px;
+  border: 1px solid var(--danger);
   border-radius: 6px;
   background-color: var(--surface);
   color: var(--danger);
   cursor: pointer;
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.inventory-clear:hover {
+  background-color: var(--danger);
+  color: #ffffff;
 }
 
 /* Compact High-Density Table */
@@ -230,6 +246,13 @@ h1 {
   overflow-wrap: anywhere;
   border-bottom: 1px solid var(--bg);
   color: var(--navy);
+}
+
+.inv-row-cue {
+  color: var(--text-secondary);
+  font-weight: 700;
+  margin-left: 4px;
+  opacity: 0.8;
 }
 
 .inv-table th:nth-child(2),
@@ -353,13 +376,14 @@ h1 {
 
 .inventory-zero-modal-actions button {
   min-height: 48px;
-  padding: 3px 6px;
+  padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--surface-alt);
   color: var(--navy);
   cursor: pointer;
   font-size: 25px;
+  font-weight: 700;
 }
 
 .inv-table tr:hover {
@@ -458,7 +482,7 @@ h1 {
   color: var(--navy);
   cursor: pointer;
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .inventory-remove-confirm .inventory-remove-confirm-button {
@@ -472,7 +496,7 @@ h1 {
   margin-top: 8px;
   color: var(--navy);
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .inventory-edit-modal-panel input,
@@ -504,14 +528,14 @@ h1 {
 
 .inventory-edit-modal-actions button {
   min-height: 48px;
-  padding: 3px 8px;
+  padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--surface-alt);
   color: var(--navy);
   cursor: pointer;
   font-size: var(--fs-main);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .exp-soon {
@@ -537,67 +561,23 @@ h1 {
   color: var(--success);
 }
 
-/* Quick-Add Data Entry Row */
-.inv-add-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  margin-top: 5px;
-  align-items: center;
-}
-
-.inv-add-bar input,
-.inv-add-bar select {
-  min-width: 0;
-  height: 48px;
-  padding: 3px;
-  font-size: var(--fs-secondary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background-color: var(--surface);
-  outline: none;
-}
-
-#addName {
-  flex: 2 1 190px;
-}
-
-#addLoc {
-  flex: 1 1 120px;
-}
-
-#addQty {
-  flex: 0 0 76px;
-}
-
-#addUnit {
-  flex: 1 1 110px;
-}
-
-#addExp {
-  flex: 1 1 155px;
-  min-width: 180px;
-  min-height: 56px;
-  padding: 6px 8px;
-  font-size: var(--fs-main);
-}
-
-.inv-add-bar .btn-add {
-  flex: 0 0 auto;
-  min-height: 48px;
-}
-
 .btn-add {
   background-color: var(--navy);
-  color: #ffffff;
+  color: #ffffff !important;
   border: none;
   min-width: 0;
-  padding: 3px 5px;
+  padding: 3px 10px;
   border-radius: 6px;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 700;
   font-size: var(--fs-main);
   white-space: nowrap;
+}
+
+.btn-add:hover,
+.btn-add:focus-visible {
+  background-color: #071f44;
+  color: #ffffff !important;
 }
 
 /* Tab 2: Shopping List */
@@ -615,12 +595,6 @@ h1 {
   color: var(--navy);
 }
 
-.shopping-header p {
-  margin: 2px 0 6px;
-  color: var(--text-secondary);
-  font-size: var(--fs-secondary);
-}
-
 .saved-list-panel {
   margin-bottom: 5px;
 }
@@ -636,25 +610,25 @@ h1 {
 
 .saved-list-controls label {
   color: var(--text-secondary);
-  font-size: 25px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 700;
 }
 
 .saved-list-controls select {
   flex: 1 1 150px;
   min-width: 0;
-  min-height: 48px;
+  min-height: 44px;
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--surface);
   color: var(--navy);
-  font-size: 25px;
+  font-size: 24px;
 }
 
 .saved-list-controls button,
 .saved-list-action button {
-  min-height: 48px;
+  min-height: 44px;
   min-width: 0;
   padding: 3px 6px;
   border: 1px solid var(--border);
@@ -662,8 +636,8 @@ h1 {
   background-color: var(--surface);
   color: var(--navy);
   cursor: pointer;
-  font-size: 25px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 700;
 }
 
 .saved-list-controls button:hover,
@@ -674,19 +648,19 @@ h1 {
 .saved-list-action input {
   flex: 1 1 180px;
   min-width: 0;
-  min-height: 48px;
+  min-height: 44px;
   padding: 3px 6px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--surface);
   color: var(--navy);
-  font-size: 25px;
+  font-size: 24px;
 }
 
 .saved-list-action span,
 .saved-list-message {
   color: var(--text-secondary);
-  font-size: 25px;
+  font-size: 23px;
 }
 
 .saved-list-message.error {
@@ -704,14 +678,14 @@ h1 {
 
 .shopping-summary button {
   min-width: 0;
-  padding: 3px 5px;
+  padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--surface);
   color: var(--navy);
   cursor: pointer;
   font-size: var(--fs-main);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .shopping-receipt-modal {
@@ -773,7 +747,7 @@ h1 {
   gap: 2px;
   color: var(--navy);
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .receipt-item select,
@@ -797,14 +771,14 @@ h1 {
 
 .shopping-receipt-actions button {
   min-height: 48px;
-  padding: 3px 8px;
+  padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--surface-alt);
   color: var(--navy);
   cursor: pointer;
   font-size: var(--fs-main);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .shopping-filters {
@@ -823,7 +797,7 @@ h1 {
   color: var(--text-secondary);
   cursor: pointer;
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .shopping-filter.active {
@@ -845,9 +819,9 @@ h1 {
 .shopping-item {
   display: flex;
   align-items: center;
-  gap: 5px;
-  min-height: 50px;
-  padding: 4px 5px;
+  gap: 8px;
+  min-height: 46px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--surface-alt);
 }
 
@@ -856,8 +830,9 @@ h1 {
 }
 
 .shopping-item input[type="checkbox"] {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   accent-color: var(--navy);
   cursor: pointer;
 }
@@ -867,7 +842,7 @@ h1 {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
 }
 
 .shopping-item-info strong {
@@ -875,13 +850,8 @@ h1 {
   font-size: var(--fs-main);
 }
 
-.shopping-item-info span {
-  color: var(--text-secondary);
-  font-size: var(--fs-secondary);
-}
-
 .shopping-item-info .shopping-inventory-status {
-  font-size: 25px;
+  font-size: 21px;
   font-weight: 600;
 }
 
@@ -898,47 +868,22 @@ h1 {
 }
 
 .shopping-item.purchased .shopping-item-info {
-  opacity: 0.55;
+  opacity: 0.6;
   text-decoration: line-through;
 }
 
 .shopping-remove {
-  border: none;
-  background: transparent;
-  color: var(--danger);
-  cursor: pointer;
-  padding: 2px 4px;
-  font-size: var(--fs-h1);
-  margin-left: 12px;
-  margin-right: 12px;
-}
-
-.shopping-add {
-  display: flex;
-  gap: 3px;
-  margin-top: 5px;
-}
-
-.shopping-add input,
-.shopping-add select {
-  min-width: 0;
-  padding: 3px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background-color: var(--surface);
-  font-size: var(--fs-main);
-}
-
-#shoppingItemName {
-  flex: 2;
-}
-
-#shoppingQuantity {
-  width: 52px;
-}
-
-#shoppingUnit {
-  width: 96px;
+  background: var(--surface-alt);
+  color: var(--danger);
+  cursor: pointer;
+  min-width: 44px;
+  height: 44px;
+  font-size: 30px;
+  font-weight: 700;
+  margin-left: 14px;
+  margin-right: 2px;
 }
 
 /* Bottom Navigation Bar */
@@ -949,7 +894,7 @@ h1 {
   height: 100px;
   display: flex;
   background-color: var(--surface);
-  border-top: 1px solid #f2b4b8;
+  border-top: 1px solid #d4bfa2;
 }
 
 .tablink {
@@ -969,7 +914,7 @@ h1 {
 
 .tablink span {
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
@@ -979,9 +924,7 @@ h1 {
   background-color: var(--tab-active);
 }
 
-
-
-/* meal layout*/
+/* Meal Layout */
 #mealprep {
   padding: 8px;
   background-color: var(--bg);
@@ -1000,7 +943,6 @@ h1 {
   font-size: var(--fs-secondary);
 }
 
-/* day buttons */
 .day-tabs {
   display: flex;
   gap: 3px;
@@ -1016,7 +958,7 @@ h1 {
   border-radius: 6px;
   background-color: var(--surface-alt);
   color: var(--text-secondary);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -1026,7 +968,6 @@ h1 {
   border-color: var(--navy);
 }
 
-/* selected day */
 #selectedDay {
   color: var(--navy);
   margin: 0 0 6px;
@@ -1057,7 +998,7 @@ h1 {
   color: var(--text-secondary);
   font-size: var(--fs-secondary);
 }
- /* adding meal */
+
 .meal-add {
   display: flex;
   gap: 3px;
@@ -1072,10 +1013,11 @@ h1 {
   border-radius: 6px;
   background-color: var(--surface);
   font-size: var(--fs-main);
+  color: var(--navy);
 }
 
 .meal-add select {
-  width: 100px;
+  width: 145px;
 }
 
 .meal-add input {
@@ -1088,12 +1030,13 @@ h1 {
   border: none;
   border-radius: 6px;
   min-width: 0;
-  padding: 3px 5px;
+  padding: 3px 8px;
   font-size: var(--fs-main);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
+/* Tab 3: Recipes */
 #recipes {
   flex-direction: column;
   overflow: hidden;
@@ -1120,19 +1063,7 @@ h1 {
 .recipe-preferences-button,
 .recipe-preferences button,
 .recipe-favorite,
-.missing-recipe-action button {
-  min-height: 48px;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background-color: var(--surface-alt);
-  color: var(--navy);
-  cursor: pointer;
-  font-size: var(--fs-secondary);
-  font-weight: 600;
-}
-
-.recipe-preferences-button,
+.missing-recipe-action button,
 .item-popup-button {
   min-height: 48px;
   padding: 3px 8px;
@@ -1142,11 +1073,7 @@ h1 {
   color: var(--navy);
   cursor: pointer;
   font-size: var(--fs-secondary);
-  font-weight: 600;
-}
-
-.recipe-preferences-button,
-.item-popup-button {
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -1191,7 +1118,7 @@ h1 {
   margin-top: 7px;
   color: var(--navy);
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .add-recipe-panel > label input,
@@ -1237,7 +1164,6 @@ h1 {
   color: var(--navy);
   font-size: var(--fs-secondary);
 }
-
 .new-recipe-ingredient .modal-quantity-control input {
   min-width: 70px;
 }
@@ -1252,7 +1178,7 @@ h1 {
   color: var(--navy);
   cursor: pointer;
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .new-recipe-step {
@@ -1289,7 +1215,7 @@ h1 {
   color: var(--danger);
   cursor: pointer;
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -1311,7 +1237,7 @@ h1 {
   margin-top: 8px;
   color: var(--navy);
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .add-recipe-options label {
@@ -1334,14 +1260,14 @@ h1 {
 
 .add-recipe-actions button {
   min-height: 48px;
-  padding: 3px 8px;
+  padding: 3px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background-color: var(--surface-alt);
   color: var(--navy);
   cursor: pointer;
   font-size: var(--fs-main);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .recipe-preferences {
@@ -1392,12 +1318,6 @@ h1 {
   margin-bottom: 5px;
 }
 
-.recipe-filters-label {
-  color: var(--navy);
-  font-size: var(--fs-secondary);
-  font-weight: 600;
-}
-
 .recipe-filter-option {
   display: inline-flex;
   align-items: center;
@@ -1410,7 +1330,7 @@ h1 {
   color: var(--navy);
   cursor: pointer;
   font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .recipe-filter-option input {
@@ -1437,28 +1357,19 @@ h1 {
   line-height: 1;
 }
 
-.recipe-favorites-checkbox:checked + .recipe-favorites-filter-star {
-  color: var(--navy);
-}
-
-.recipe-favorites-checkbox:focus-visible + .recipe-favorites-filter-star {
-  outline: 2px solid var(--navy);
-  outline-offset: 2px;
-}
-
 .hidden-recipe-message,
 .no-recipes {
   min-height: 25px;
   margin: 2px 0 5px;
   color: var(--text-secondary);
-  font-size: 25px;
+  font-size: 24px;
 }
 
 .recipe-list {
   display: grid;
   grid-template-columns: 1fr;
   grid-auto-rows: max-content;
-  gap: 6px;
+  gap: 5px;
   flex: 1 1 0;
   min-height: 0;
   align-content: start;
@@ -1466,11 +1377,22 @@ h1 {
   overflow-y: auto;
 }
 
+/* Recipe Detail Inner-Scroll Layout */
 #recipeDetail {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 0;
   min-height: 0;
-  overflow-x: hidden;
+  overflow: hidden;
+  background-color: var(--surface);
+}
+
+.recipe-detail-body {
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
 }
 
 .recipe-card {
@@ -1494,7 +1416,7 @@ h1 {
   justify-content: space-between;
   align-items: stretch;
   width: 100%;
-  padding: 6px 145px 6px 38px;
+  padding: 5px 145px 5px 38px;
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -1504,21 +1426,16 @@ h1 {
   font: inherit;
 }
 
-.recipe-card-open:hover,
-.recipe-card-open:focus-visible {
-  background-color: var(--surface-alt);
-}
-
 .recipe-card-content {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  gap: 3px;
+  gap: 2px;
 }
 
 .recipe-card-favorite {
   position: absolute;
-  top: 6px;
+  top: 5px;
   left: 8px;
   z-index: 1;
   width: 32px;
@@ -1533,10 +1450,6 @@ h1 {
   font-family: inherit;
 }
 
-.recipe-card-favorite.is-favorite {
-  color: var(--navy);
-}
-
 .recipe-card-content strong {
   font-size: var(--fs-main);
   overflow-wrap: anywhere;
@@ -1544,7 +1457,7 @@ h1 {
 
 .recipe-meta {
   color: var(--text-secondary);
-  font-size: var(--fs-secondary);
+  font-size: 24px;
   overflow-wrap: anywhere;
 }
 
@@ -1553,7 +1466,8 @@ h1 {
   top: 6px;
   right: 6px;
   max-width: 180px;
-  font-size: 25px;
+  font-size: 23px;
+  font-weight: 700;
   text-align: right;
 }
 
@@ -1565,18 +1479,12 @@ h1 {
   color: var(--success);
 }
 
-#recipeDetail {
-  display: flex;
-  flex-direction: column;
-  background-color: var(--surface);
-  min-height: 100%;
-}
-
 .recipe-detail-topbar {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+  flex-shrink: 0;
 }
 
 .recipe-back {
@@ -1606,7 +1514,7 @@ h1 {
 .recipe-detail-heading p {
   margin: 2px 0 0;
   color: var(--text-secondary);
-  font-size: var(--fs-secondary);
+  font-size: 24px;
 }
 
 .recipe-dietary-info {
@@ -1616,7 +1524,7 @@ h1 {
   border-radius: 6px;
   background-color: var(--surface-alt);
   color: var(--text-secondary);
-  font-size: var(--fs-secondary);
+  font-size: 24px;
 }
 
 .recipe-dietary-info h4 {
@@ -1638,7 +1546,6 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 10px;
-  flex: 1;
 }
 
 .recipe-detail-columns section {
@@ -1664,8 +1571,8 @@ h1 {
 .recipe-detail-columns li {
   margin-bottom: 5px;
   color: var(--text-secondary);
-  font-size: var(--fs-secondary);
-  line-height: 1.08;
+  font-size: 24px;
+  line-height: 1.12;
 }
 
 .ingredient-have {
@@ -1704,7 +1611,7 @@ h1 {
 
 .missing-recipe-action span {
   color: var(--text-secondary);
-  font-size: var(--fs-secondary);
+  font-size: 24px;
 }
 
 .btn-add:disabled {
@@ -1753,7 +1660,7 @@ h1 {
   min-width: 0;
   padding: 3px 8px;
   font-size: var(--fs-main);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1764,8 +1671,8 @@ h1 {
 
 .recipe-schedule-status {
   display: block;
-  font-size: var(--fs-secondary);
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 700;
   margin-top: 4px;
 }
 
@@ -1775,4 +1682,67 @@ h1 {
 
 .recipe-schedule-status.warning {
   color: var(--warning);
+}
+
+/* Simulated Mobile On-Screen Keyboard */
+.virtual-keyboard {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100px;
+  z-index: 30;
+  background-color: #d6d9df;
+  border-top: 2px solid #9aa0aa;
+  padding: 6px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vk-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 22px;
+  color: var(--navy);
+}
+
+.vk-done {
+  background: var(--navy);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vk-row {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.vk-row button {
+  flex: 1;
+  max-width: 56px;
+  height: 50px;
+  border: 1px solid #8c939e;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 24px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vk-row button.vk-wide {
+  max-width: 84px;
+  background: #bcc2cc;
+}
+
+.vk-row button.vk-space {
+  max-width: 320px;
 }
