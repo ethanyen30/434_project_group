@@ -143,6 +143,20 @@ function renderInventory() {
   const tbody = document.getElementById("inventoryList");
   tbody.replaceChildren();
 
+  let expiredCount = 0;
+  let expiringCount = 0;
+  inventory.forEach((inventoryItem) => {
+    const expires = parseStoredDate(inventoryItem.expires);
+    const daysUntilExpiration = Math.ceil((expires - TODAY) / 86400000);
+    if (expires < TODAY) {
+      expiredCount += 1;
+    } else if (daysUntilExpiration <= 3) {
+      expiringCount += 1;
+    }
+  });
+  document.getElementById("expiredInventoryCount").textContent = expiredCount;
+  document.getElementById("expiringInventoryCount").textContent = expiringCount;
+
   const sortedInventory = inventorySort.key
     ? [...inventory].sort((a, b) => {
       const comparison = inventorySort.key === "name"
@@ -501,14 +515,11 @@ function createQuantityStepper(quantity, unit, step, minimum, onChange, onAtMini
   decrement.textContent = "−";
   decrement.setAttribute("aria-label", "Decrease quantity");
   decrement.addEventListener("click", () => {
-    if (quantity === minimum) {
-      if (onAtMinimum) {
-        onAtMinimum();
-      }
-      return;
-    }
     const nextQuantity = Number(Math.max(minimum, quantity - step).toFixed(2));
     onChange(nextQuantity);
+    if (nextQuantity === minimum && onAtMinimum) {
+      onAtMinimum();
+    }
   });
 
   const value = document.createElement("span");

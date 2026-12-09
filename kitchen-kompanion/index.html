@@ -16,7 +16,13 @@
                     <button type="button" class="item-popup-button" onclick="showInventoryAddModal()">+ Add item</button>
                 </div>
                 <p>Track your food items at home and their expiration dates</p>
-                <p class="inventory-today">Today: <time id="inventoryToday"></time></p>
+                <div class="inventory-status-row">
+                    <p class="inventory-expiry-summary" aria-live="polite">
+                        <span class="inventory-expired-count">Expired: <span id="expiredInventoryCount">0</span></span>
+                        <span class="inventory-expiring-count">Expiring in 3 days: <span id="expiringInventoryCount">0</span></span>
+                    </p>
+                    <p class="inventory-today">Today: <time id="inventoryToday"></time></p>
+                </div>
                 <div class="inv-controls">
                     <input type="text" id="invSearch" placeholder="Search inventory..." onkeyup="filterInventory()">
                     <div class="inv-filter-row">
@@ -26,7 +32,7 @@
                             <button type="button" class="subtab-btn" onclick="filterLocation('Cabinet', this)">Cabinet</button>
                             <button type="button" class="subtab-btn" onclick="filterLocation('Freezer', this)">Freezer</button>
                         </div>
-                        <button type="button" class="inventory-clear" onclick="confirmClearInventory()">Clear</button>
+                        <!-- <button type="button" class="inventory-clear" onclick="confirmClearInventory()">Clear</button> -->
                     </div>
                 </div>
             </div>
