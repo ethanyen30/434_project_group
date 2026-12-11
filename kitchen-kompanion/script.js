@@ -1,3 +1,5 @@
+let refreshOpenRecipeIngredients = null;
+
 // Tab Switching
 function displayTab(tabName, tabButton) {
   const tabcontents = document.getElementsByClassName("tabcontent");
@@ -9,6 +11,10 @@ function displayTab(tabName, tabButton) {
   if (activeContent) {
     const usesInnerScroll = ["inventory", "shoppinglist", "recipes"].includes(tabName);
     activeContent.style.display = usesInnerScroll ? "flex" : "block";
+  }
+
+  if (tabName === "recipes" && refreshOpenRecipeIngredients) {
+    refreshOpenRecipeIngredients();
   }
 
   const tablinks = document.getElementsByClassName("tablink");
@@ -1413,13 +1419,42 @@ function normalizedName(name) {
   return name.trim().toLowerCase();
 }
 
-function recipeInventoryStatus(recipe) {
-  return recipe.ingredients.map((ingredient) => ({
-    ...ingredient,
-    have: inventory.some((item) =>
-      normalizedName(item.name) === normalizedName(ingredient.name) && item.qty > 0
+function recipeIngredientStatus(ingredient) {
+  const matchesIngredient = (item) =>
+    normalizedName(item.name) === normalizedName(ingredient.name) &&
+    item.unit === ingredient.unit;
+  const inventoryQty = Number(inventory
+    .filter(matchesIngredient)
+    .reduce((total, item) => total + item.qty, 0)
+    .toFixed(2));
+  const shoppingQty = Number(Array.from(
+    document.querySelectorAll("#shoppingList .shopping-item")
+  )
+    .filter((item) =>
+      normalizedName(item.querySelector(".shopping-item-info strong").textContent) ===
+        normalizedName(ingredient.name) &&
+      item.dataset.unit === ingredient.unit
     )
-  }));
+    .reduce((total, item) => total + Number(item.dataset.qty), 0)
+    .toFixed(2));
+  const missingQty = Math.max(
+    Number((ingredient.qty - inventoryQty - shoppingQty).toFixed(2)),
+    0
+  );
+  const have = inventoryQty >= ingredient.qty;
+
+  return {
+    ...ingredient,
+    inventoryQty,
+    shoppingQty,
+    missingQty,
+    have,
+    inShoppingList: !have && shoppingQty > 0
+  };
+}
+
+function recipeInventoryStatus(recipe) {
+  return recipe.ingredients.map(recipeIngredientStatus);
 }
 
 function recipeMatchesFilters(recipe, ignoreAllergies = false) {
@@ -1439,10 +1474,10 @@ function renderRecipeFilters() {
   container.replaceChildren();
   const filterOptions = [
     ["favorites", "Favs"],
-    ["vegetarian", "Veg"],
     ["gluten-free", "GF"],
     ["dairy-free", "DF"],
     ["nut-free", "NF"],
+    ["vegetarian", "Veg"],
     ["spicy", "Spicy"]
   ];
   filterOptions.forEach(([key, label]) => {
@@ -1889,6 +1924,11 @@ function renderRecipes() {
     content.className = "recipe-card-content";
     const name = document.createElement("strong");
     name.textContent = recipe.name;
+    const cue = document.createElement("span");
+    cue.className = "inv-row-cue";
+    cue.setAttribute("aria-hidden", "true");
+    cue.textContent = " ›";
+    name.append(cue);
     const meta = document.createElement("span");
     meta.className = "recipe-meta";
     meta.textContent =
@@ -1968,20 +2008,21 @@ function showRecipeDetail(recipeId) {
     allergyBanner.textContent = `⚠ Contains ${allergy} — on your allergy list`;
   }
 
-  const allergenLabels = recipe.allergens.map((allergen) =>
-    `${allergen.charAt(0).toUpperCase()}${allergen.slice(1)}`
-  );
-  const dietLabels = [
-    ["vegetarian", "Vegetarian"],
+  const allergenLabels = [
     ["gluten-free", "Gluten-free"],
-    ["dairy-free", "Dairy-free"],
-    ["spicy", "Spicy"]
+    ["dairy-free", "Dairy-free"]
   ]
     .filter(([tag]) => recipe.tags.includes(tag))
     .map(([, label]) => label);
   if (!recipe.allergens.includes("nuts")) {
-    dietLabels.push("Nut-free");
+    allergenLabels.push("Nut-free");
   }
+  const dietLabels = [
+    ["vegetarian", "Vegetarian"],
+    ["spicy", "Spicy"]
+  ]
+    .filter(([tag]) => recipe.tags.includes(tag))
+    .map(([, label]) => label);
 
   const dietaryInfo = document.createElement("section");
   dietaryInfo.className = "recipe-dietary-info";
@@ -2010,12 +2051,10 @@ function showRecipeDetail(recipeId) {
   ingredientsHeading.textContent = "Ingredients";
   const ingredients = document.createElement("ul");
   const statusItems = recipeInventoryStatus(recipe);
+  const ingredientRows = [];
   statusItems.forEach((ingredient) => {
     const item = document.createElement("li");
-    item.classList.add(ingredient.have ? "ingredient-have" : "ingredient-missing");
-    item.textContent = ingredient.have
-      ? `✓ ${ingredient.qty} ${unitLabel(ingredient.unit)} ${ingredient.name}`
-      : `✗ Missing ${ingredient.qty} ${unitLabel(ingredient.unit)} ${ingredient.name}`;
+    ingredientRows.push(item);
     ingredients.append(item);
   });
   ingredientsSection.append(ingredientsHeading, ingredients);
@@ -2032,31 +2071,73 @@ function showRecipeDetail(recipeId) {
   stepsSection.append(stepsHeading, steps);
   columns.append(ingredientsSection, stepsSection);
 
-  const missing = statusItems.filter((ingredient) => !ingredient.have);
   const missingAction = document.createElement("div");
   missingAction.className = "missing-recipe-action";
   const addButton = document.createElement("button");
   addButton.type = "button";
   addButton.className = "btn-add";
-  addButton.textContent = missing.length ? "Add missing to Shopping List" : "You have everything";
-  addButton.disabled = !missing.length;
+  const undoButton = document.createElement("button");
+  undoButton.type = "button";
+  undoButton.className = "undo-shopping-addition";
+  undoButton.textContent = "Undo";
+  undoButton.setAttribute("aria-label", "Undo adding ingredients to Shopping List");
+  undoButton.hidden = true;
   const result = document.createElement("span");
-  addButton.addEventListener("click", () => {
-    const added = addMissingIngredients(missing);
-    result.textContent = `Added ${added} items to Shopping List`;
-    if (!missingAction.querySelector(".view-shopping-list")) {
-      const viewButton = document.createElement("button");
-      viewButton.type = "button";
-      viewButton.className = "view-shopping-list";
-      viewButton.textContent = "View list";
-      viewButton.addEventListener("click", () => {
-        document.querySelector(".tablink[onclick*=\"shoppinglist\"]").click();
-      });
-      missingAction.append(viewButton);
-    }
-  });
-  missingAction.append(addButton, result);
+  result.setAttribute("aria-live", "polite");
+  let lastShoppingListAddition = [];
 
+  function refreshIngredientStatuses() {
+    result.textContent = "";
+    const currentStatusItems = recipeInventoryStatus(recipe);
+    currentStatusItems.forEach((ingredient, index) => {
+      const item = ingredientRows[index];
+      item.className = ingredient.have
+        ? "ingredient-have"
+        : ingredient.inShoppingList
+          ? "ingredient-on-shopping-list"
+          : "ingredient-missing";
+
+      const unit = unitLabel(ingredient.unit);
+      if (ingredient.have) {
+        item.textContent = `✓ ${formatQuantity(ingredient.qty)} ${unit} ${ingredient.name}`;
+      } else if (ingredient.inShoppingList) {
+        item.textContent = `🛒 ${formatQuantity(ingredient.qty)} ${unit} ${ingredient.name}`;
+      } else {
+        item.textContent = `✗ ${formatQuantity(ingredient.qty)} ${unit} ${ingredient.name}`;
+      }
+    });
+
+    const missingFromInventory = currentStatusItems.some((ingredient) => !ingredient.have);
+    const missingToAdd = currentStatusItems.some((ingredient) => ingredient.missingQty > 0);
+    addButton.disabled = !missingToAdd;
+    addButton.textContent = missingToAdd
+      ? "Add missing to Shopping List"
+      : missingFromInventory
+        ? "Missing ingredients in Shopping List"
+        : "You have everything";
+  }
+
+  refreshOpenRecipeIngredients = refreshIngredientStatuses;
+  addButton.addEventListener("click", () => {
+    lastShoppingListAddition = addMissingIngredients(recipe.ingredients);
+    refreshIngredientStatuses();
+    undoButton.hidden = lastShoppingListAddition.length === 0;
+    result.textContent = lastShoppingListAddition.length
+      ? `Added ${lastShoppingListAddition.length} ingredient${lastShoppingListAddition.length === 1 ? "" : "s"} to Shopping List`
+      : "All missing quantities are already on the Shopping List";
+  });
+  undoButton.addEventListener("click", () => {
+    undoShoppingListAddition(lastShoppingListAddition);
+    lastShoppingListAddition = [];
+    undoButton.hidden = true;
+    refreshIngredientStatuses();
+    result.textContent = "The added quantities were undone.";
+  });
+  missingAction.append(addButton, undoButton, result);
+  refreshIngredientStatuses();
+  ingredientsSection.append(missingAction);
+
+  /*
   const scheduleBox = document.createElement("div");
   scheduleBox.className = "recipe-schedule-box";
   const scheduleHeading = document.createElement("h4");
@@ -2144,17 +2225,36 @@ function showRecipeDetail(recipeId) {
 
   scheduleControls.append(daySelect, mealSelect, scheduleBtn);
   scheduleBox.append(scheduleControls, scheduleStatus);
+  */
 
   const detailBody = document.createElement("div");
   detailBody.className = "recipe-detail-body";
   if (allergyBanner) {
     detailBody.append(allergyBanner);
   }
-  detailBody.append(dietaryInfo, columns, missingAction, scheduleBox);
+  const ingredientLegend = document.createElement("div");
+  ingredientLegend.className = "recipe-ingredient-legend";
+  ingredientLegend.setAttribute("role", "group");
+  ingredientLegend.setAttribute("aria-label", "Ingredient status legend");
+  [
+    ["✓", "In inventory", "ingredient-have"],
+    ["✗", "Missing", "ingredient-missing"],
+    ["🛒", "In Shopping List", "ingredient-on-shopping-list"]
+  ].forEach(([symbol, label, statusClass]) => {
+    const entry = document.createElement("span");
+    const icon = document.createElement("span");
+    icon.className = statusClass;
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = symbol;
+    entry.append(icon, document.createTextNode(` ${label}`));
+    ingredientLegend.append(entry);
+  });
+  detailBody.append(dietaryInfo, columns, ingredientLegend);
   detail.append(topBar, detailBody);
 }
 
 function showRecipeList() {
+  refreshOpenRecipeIngredients = null;
   document.getElementById("recipeDetail").hidden = true;
   document.getElementById("recipeList").hidden = false;
   document.querySelector(".recipe-header").hidden = false;
@@ -2164,29 +2264,67 @@ function showRecipeList() {
 }
 
 function addMissingIngredients(missingIngredients) {
-  let added = 0;
+  const changes = [];
   missingIngredients.forEach((ingredient) => {
+    const quantityToAdd = recipeIngredientStatus(ingredient).missingQty;
+    if (quantityToAdd <= 0) {
+      return;
+    }
     const existing = Array.from(document.querySelectorAll("#shoppingList .shopping-item"))
-      .find((item) => normalizedName(item.querySelector(".shopping-item-info strong").textContent) === normalizedName(ingredient.name));
+      .find((item) =>
+        normalizedName(item.querySelector(".shopping-item-info strong").textContent) ===
+          normalizedName(ingredient.name) &&
+        item.dataset.unit === ingredient.unit
+      );
     if (existing) {
       const currentQty = Number(existing.dataset.qty);
-      const nextQty = Number((currentQty + ingredient.qty).toFixed(2));
+      const nextQty = Number((currentQty + quantityToAdd).toFixed(2));
       existing.dataset.qty = nextQty;
       const unit = existing.dataset.unit;
       const step = UNIT_STEPS[unit] ?? 1;
       existing.querySelector(".quantity-stepper").replaceWith(
         createShoppingStepper(existing, nextQty, unit, step)
       );
+      changes.push({ item: existing, previousQty: currentQty, quantityAdded: quantityToAdd });
     } else {
-      document.getElementById("shoppingList").prepend(
-        createShoppingItem(ingredient.name, ingredient.qty, ingredient.unit)
-      );
+      const item = createShoppingItem(ingredient.name, quantityToAdd, ingredient.unit);
+      document.getElementById("shoppingList").prepend(item);
+      changes.push({ item, previousQty: 0, quantityAdded: quantityToAdd });
     }
-    added++;
   });
   updateShoppingProgress();
   applyShoppingFilter();
-  return added;
+  return changes;
+}
+
+function undoShoppingListAddition(changes) {
+  [...changes].reverse().forEach(({ item, previousQty, quantityAdded }) => {
+    if (!item.isConnected) {
+      return;
+    }
+
+    const currentQty = Number(item.dataset.qty);
+    const nextQty = Math.max(
+      previousQty,
+      Number((currentQty - quantityAdded).toFixed(2))
+    );
+    if (nextQty <= 0) {
+      item.remove();
+      return;
+    }
+    if (nextQty === currentQty) {
+      return;
+    }
+
+    item.dataset.qty = nextQty;
+    const unit = item.dataset.unit;
+    const step = UNIT_STEPS[unit] ?? 1;
+    item.querySelector(".quantity-stepper").replaceWith(
+      createShoppingStepper(item, nextQty, unit, step)
+    );
+  });
+  updateShoppingProgress();
+  applyShoppingFilter();
 }
 
 syncAllergyRecipeFilters();

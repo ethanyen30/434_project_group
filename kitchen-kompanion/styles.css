@@ -12,7 +12,7 @@
   --fs-h2: 36px;
   --fs-main: 28px;
   --fs-secondary: 29px;
-  --success: #1f633b;
+  --success: #2e7d4f;
   --warning: #ff5b09;
   --danger: #b42318;
 }
@@ -878,7 +878,7 @@ h1 {
 }
 
 .shopping-item-info .shopping-inventory-status {
-  font-size: 21px;
+  font-size: 25px;
   font-weight: 600;
 }
 
@@ -1607,8 +1607,23 @@ h1 {
   line-height: 1.12;
 }
 
+.recipe-ingredient-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 26px;
+}
+
 .ingredient-have {
   color: var(--success) !important;
+}
+
+.ingredient-on-shopping-list {
+  color: var(--warning) !important;
+  font-weight: 700;
 }
 
 .ingredient-missing {
@@ -1639,11 +1654,19 @@ h1 {
 
 .missing-recipe-action .btn-add {
   min-height: 48px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+
+.missing-recipe-action button {
+  font-size: 26px;
 }
 
 .missing-recipe-action span {
   color: var(--text-secondary);
-  font-size: var(--fs-secondary);
+  font-size: 26px;
 }
 
 .btn-add:disabled {
